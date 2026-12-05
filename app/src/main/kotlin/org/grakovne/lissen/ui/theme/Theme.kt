@@ -30,12 +30,14 @@ private val LightColorScheme =
 private val DarkColorScheme =
   darkColorScheme(
     primary = FoxOrangeDimmed,
+    onPrimary = Color.White,
     tertiaryContainer = Color(0xFF1A1A1A),
   )
 
 private val BlackColorScheme =
   darkColorScheme(
     primary = FoxOrangeDimmed,
+    onPrimary = Color.White,
     background = Black,
     surface = Black,
     tertiaryContainer = Black,
