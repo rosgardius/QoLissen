@@ -488,7 +488,7 @@ private fun ActionButton(
   ) {
     Text(
       text = text,
-      style = typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+      style = typography.bodyLarge,
       color = content,
       textAlign = TextAlign.Center,
       modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
