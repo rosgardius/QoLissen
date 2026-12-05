@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- QoLissen additions to the upstream manifest: the in-app updater. -->
+<!-- QoLissen additions to the upstream manifest: the in-app updater, the session upload job. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- lets a self-update go through without the install dialog (Android 12+) -->
     <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
-    <!-- keeps the hourly update check across reboots -->
+    <!-- keeps the hourly update check and a pending session upload across reboots -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <application>
@@ -27,6 +27,11 @@
 
         <service
             android:name="io.github.rosgardius.qolissen.update.UpdateJobService"
+            android:exported="true"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <service
+            android:name="io.github.rosgardius.qolissen.sync.SessionUploadJobService"
             android:exported="true"
             android:permission="android.permission.BIND_JOB_SERVICE" />
 

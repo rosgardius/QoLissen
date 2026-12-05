@@ -12,6 +12,8 @@ import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.grakovne.lissen.channel.common.OperationError
 import org.grakovne.lissen.common.NetworkService
 import org.grakovne.lissen.common.RunningComponent
@@ -44,6 +46,9 @@ class OfflineSessionSyncService
             Timber.e(throwable, "Offline session upload failed, ignoring")
           },
       )
+
+    // QoLissen: the background upload job runs the same pass; one at a time
+    private val uploadLock = Mutex()
 
     override fun onCreate() {
       scope.launch {
@@ -83,13 +88,15 @@ class OfflineSessionSyncService
 
     private suspend fun attemptUpload(): Boolean =
       try {
-        uploadOnce(excluding = syncState.value.localSession?.sessionId)
+        uploadOnceLocked(excluding = syncState.value.localSession?.sessionId)
       } catch (cancelled: CancellationException) {
         throw cancelled
       } catch (error: Exception) {
         Timber.e(error, "Unexpected offline session upload failure; waiting for the next sync trigger")
         false
       }
+
+    internal suspend fun uploadOnceLocked(excluding: String?): Boolean = uploadLock.withLock { uploadOnce(excluding) }
 
     /** True when a later attempt may still succeed. The pass stops at the first transient failure and skips permanent ones. */
     internal suspend fun uploadOnce(excluding: String?): Boolean {
