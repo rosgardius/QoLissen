@@ -1,4 +1,5 @@
-# QoLissen: builds a signed release from main and publishes it as GitHub Release vN.
+# QoLissen: builds a signed release from main and publishes it as GitHub Release vN
+# with QoLissen-N.apk and its R8 mapping QoLissen-N-mapping.prt (.txt if R8 wrote the plain format).
 # N is the next fork release number; the in-app updater compares it as versionCode.
 # Run: gh workflow run qolissen-release.yml -R rosgardius/QoLissen
 name: QoLissen Release
@@ -76,6 +77,10 @@ jobs:
           apk="$RUNNER_TEMP/QoLissen-$NUMBER.apk"
           cp app/build/outputs/apk/release/app-release.apk "$apk"
           "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify "$apk"
+          # R8 mapping to retrace stack traces of this release (AGP 9 writes the partition format)
+          map=app/build/outputs/mapping/release
+          if [ -f "$map/mapping.prt" ]; then ext=prt; else ext=txt; fi
+          cp "$map/mapping.$ext" "$RUNNER_TEMP/QoLissen-$NUMBER-mapping.$ext"
 
       - name: Publish release
         env:
@@ -96,7 +101,9 @@ jobs:
               git log --first-parent --format='- %s' "$base..HEAD"
             fi
           } > "$RUNNER_TEMP/notes.md"
-          gh release create "v$NUMBER" "$RUNNER_TEMP/QoLissen-$NUMBER.apk" \
+          gh release create "v$NUMBER" \
+            "$RUNNER_TEMP/QoLissen-$NUMBER.apk" \
+            "$RUNNER_TEMP"/QoLissen-"$NUMBER"-mapping.* \
             --target "$GITHUB_SHA" \
             --title "QoLissen $NUMBER" \
             --notes-file "$RUNNER_TEMP/notes.md"
