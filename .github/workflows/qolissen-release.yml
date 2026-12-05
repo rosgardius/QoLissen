@@ -85,6 +85,18 @@ jobs:
             exit 1
           fi
           jq -e '.releases | type == "array"' "$RUNNER_TEMP/previous.json" > /dev/null
+          # A line already published with the previous release means its notes were extended
+          # instead of started anew.
+          for lang in en ru; do
+            jq -r --arg lang "$lang" '.releases[0].notes[$lang] // ""' "$RUNNER_TEMP/previous.json" \
+              | grep -E '^- ' > "$RUNNER_TEMP/previous-$lang.txt" || true
+            repeated=$(grep -Fxf "$RUNNER_TEMP/previous-$lang.txt" "release-notes/$lang.md" || true)
+            if [ -n "$repeated" ]; then
+              echo "::error::release-notes/$lang.md repeats lines of $PREVIOUS"
+              echo "$repeated"
+              exit 1
+            fi
+          done
 
       - uses: actions/setup-java@v6
         with:
