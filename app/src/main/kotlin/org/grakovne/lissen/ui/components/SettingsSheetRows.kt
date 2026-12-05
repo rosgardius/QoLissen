@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowForwardIos
 import androidx.compose.material.icons.outlined.ArrowDownward
@@ -54,7 +55,7 @@ fun SettingsToggleRow(
     modifier =
       modifier
         .fillMaxWidth()
-        .then(if (enabled) Modifier.clickable { withHaptic(view) { onClick() } } else Modifier)
+        .toggleable(value = checked, enabled = enabled, role = Role.Switch) { withHaptic(view) { onClick() } }
         .padding(horizontal = 16.dp, vertical = 10.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
