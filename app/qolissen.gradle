@@ -1,5 +1,16 @@
 // QoLissen fork settings. Kept out of build.gradle.kts so merges from upstream stay clean:
-// upstream edits that file with every release.
+// upstream bumps its versionCode/versionName there with every release.
+
+def qolissenBuild = (project.findProperty('qolissen.build') ?: '0').toString().toInteger()
+def upstreamVersion = android.defaultConfig.versionName.replace('-release', '')
+
+android {
+  defaultConfig {
+    // N is the fork release number, passed by the release workflow; local builds are "dev".
+    versionCode = Math.max(qolissenBuild, 1)
+    versionName = "${qolissenBuild > 0 ? qolissenBuild : 'dev'} (Lissen $upstreamVersion)"
+  }
+}
 
 androidComponents {
   onVariants(selector().all()) { variant ->
