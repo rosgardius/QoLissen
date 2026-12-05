@@ -33,6 +33,7 @@ data class CollapsedSeries(
 data class Media(
   val numChapters: Int?,
   val metadata: LibraryMetadata,
+  val duration: Double? = null, // QoLissen: group screen totals
 )
 
 @Keep

@@ -66,6 +66,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.paging.LoadState
 import androidx.paging.compose.collectAsLazyPagingItems
 import coil3.ImageLoader
+import io.github.rosgardius.qolissen.groups.rememberGroupOpener
 import io.github.rosgardius.qolissen.ui.Scaffold
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
@@ -143,6 +144,7 @@ fun LibraryScreen(
   val libraryGrouping by settingsViewModel.libraryGrouping.collectAsState(LibraryGrouping.NONE)
 
   val libraryListState = rememberLazyGridState()
+  val groupOpener = rememberGroupOpener(navController, onSettingChanged = libraryViewModel::resetGroupExpansion)
 
   BackHandler {
     when {
@@ -549,7 +551,7 @@ fun LibraryScreen(
                       books = groups.books[entry.id].orEmpty(),
                       imageLoader = imageLoader,
                       navController = navController,
-                      onToggle = { libraryViewModel.toggleGroup(entry) },
+                      onToggle = { groupOpener.toggle(entry) { libraryViewModel.toggleGroup(entry) } },
                       onPrefetch = { libraryViewModel.prefetchGroup(entry) },
                     )
                   }
@@ -562,7 +564,7 @@ fun LibraryScreen(
                       books = groups.books[entry.id].orEmpty(),
                       imageLoader = imageLoader,
                       navController = navController,
-                      onToggle = { libraryViewModel.toggleGroup(entry) },
+                      onToggle = { groupOpener.toggle(entry) { libraryViewModel.toggleGroup(entry) } },
                       onPrefetch = { libraryViewModel.prefetchGroup(entry) },
                     )
                   }
@@ -575,7 +577,7 @@ fun LibraryScreen(
                       books = groups.books[entry.id].orEmpty(),
                       imageLoader = imageLoader,
                       navController = navController,
-                      onToggle = { libraryViewModel.toggleGroup(entry) },
+                      onToggle = { groupOpener.toggle(entry) { libraryViewModel.toggleGroup(entry) } },
                     )
                   }
 
@@ -587,7 +589,7 @@ fun LibraryScreen(
                       books = groups.books[entry.id].orEmpty(),
                       imageLoader = imageLoader,
                       navController = navController,
-                      onToggle = { libraryViewModel.toggleGroup(entry) },
+                      onToggle = { groupOpener.toggle(entry) { libraryViewModel.toggleGroup(entry) } },
                     )
                   }
 
@@ -597,7 +599,7 @@ fun LibraryScreen(
                       expanded = entry.id in groups.expanded,
                       imageLoader = imageLoader,
                       navController = navController,
-                      onToggle = { libraryViewModel.toggleGroup(entry) },
+                      onToggle = { groupOpener.toggle(entry) { libraryViewModel.toggleGroup(entry) } },
                     )
                   }
                 }

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="qol_groups_setting_title">Открывать группы на отдельном экране</string>
+    <string name="qol_groups_setting_description">Серии, авторы, жанры, чтецы и плейлисты открываются на своём экране, а не разворачиваются в библиотеке</string>
+
+    <string name="qol_groups_duration">Длительность: %1$s</string>
+    <string name="qol_groups_remaining">Осталось: %1$s</string>
+    <string name="qol_groups_all_finished">Всё прослушано</string>
+    <string name="qol_groups_finished_count">Прослушано: %1$d из %2$d</string>
+    <string name="qol_groups_book_left">%1$s, осталось %2$s</string>
+    <string name="qol_groups_book_finished">%1$s, прослушана</string>
+
+    <string name="qol_groups_download_series">Загрузить серию</string>
+    <plurals name="qol_groups_download_queued">
+        <item quantity="one">Загружается %d книга</item>
+        <item quantity="few">Загружаются %d книги</item>
+        <item quantity="many">Загружаются %d книг</item>
+        <item quantity="other">Загружаются %d книги</item>
+    </plurals>
+    <string name="qol_groups_download_nothing">Нечего загружать: книги прослушаны или уже загружаются</string>
+    <string name="qol_groups_download_failed">Не удалось начать загрузку</string>
+
+    <string name="qol_groups_loading">Загрузка</string>
+    <string name="qol_groups_failed">Не удалось загрузить книги</string>
+    <string name="qol_groups_empty">Здесь нет книг</string>
+</resources>

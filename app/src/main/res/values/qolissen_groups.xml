@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- QoLissen: library groups on a screen of their own. Translated to Russian only; other languages fall back to English. -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <string name="qol_groups_setting_title">Open groups on a separate screen</string>
+    <string name="qol_groups_setting_description">Series, authors, genres, narrators and playlists open on their own screen instead of expanding in the library</string>
+
+    <string name="qol_groups_duration">Duration: %1$s</string>
+    <string name="qol_groups_remaining">Left: %1$s</string>
+    <string name="qol_groups_all_finished">All finished</string>
+    <string name="qol_groups_finished_count">Finished: %1$d of %2$d</string>
+    <string name="qol_groups_book_left">%1$s, %2$s left</string>
+    <string name="qol_groups_book_finished">%1$s, finished</string>
+
+    <string name="qol_groups_download_series">Download series</string>
+    <plurals name="qol_groups_download_queued">
+        <item quantity="one">Downloading %d book</item>
+        <item quantity="other">Downloading %d books</item>
+    </plurals>
+    <string name="qol_groups_download_nothing">Nothing to download: the books are finished or already downloading</string>
+    <string name="qol_groups_download_failed">Could not start the download</string>
+
+    <string name="qol_groups_loading">Loading</string>
+    <string name="qol_groups_failed">Could not load the books</string>
+    <string name="qol_groups_empty">No books here</string>
+</resources>

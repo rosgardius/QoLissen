@@ -19,6 +19,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import coil3.ImageLoader
+import io.github.rosgardius.qolissen.groups.groupScreen
 import org.grakovne.lissen.common.NetworkService
 import org.grakovne.lissen.persistence.preferences.PlaybackPreferences
 import org.grakovne.lissen.persistence.preferences.SessionPreferences
@@ -230,6 +231,8 @@ fun AppNavHost(
       composable(route = ROUTE_SETTINGS_APPEARANCE) {
         AppearancePreferencesScreen(onBack = navigationService::goBack)
       }
+
+      groupScreen(navigationService, imageLoader)
     }
   }
 }

@@ -40,6 +40,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.ImageLoader
 import coil3.request.ImageRequest
+import io.github.rosgardius.qolissen.groups.groupChevron
 import kotlinx.coroutines.delay
 import org.grakovne.lissen.R
 import org.grakovne.lissen.common.LibraryGrouping
@@ -132,7 +133,7 @@ fun <T> LibraryGroupComposable(
       Spacer(Modifier.width(16.dp))
 
       Icon(
-        imageVector = if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+        imageVector = groupChevron(expanded) ?: if (expanded) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
         contentDescription = null,
         tint = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
       )

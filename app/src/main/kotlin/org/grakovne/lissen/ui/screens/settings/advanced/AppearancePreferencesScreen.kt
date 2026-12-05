@@ -29,6 +29,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import io.github.rosgardius.qolissen.groups.GroupScreensSettingsItem
 import io.github.rosgardius.qolissen.ui.Scaffold
 import org.grakovne.lissen.R
 import org.grakovne.lissen.ui.screens.settings.composable.ColorSchemeSettingsComposable
@@ -79,6 +80,8 @@ fun AppearancePreferencesScreen(onBack: () -> Unit) {
             initialState = materialYouColorsEnabled,
           ) { viewModel.preferMaterialYouColors(it) }
         }
+
+        GroupScreensSettingsItem()
       }
     }
   }

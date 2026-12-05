@@ -41,6 +41,8 @@ class AppNavigationService(
     }
   }
 
+  fun show(route: String) = host.navigate(route) { launchSingleTop = true }
+
   fun showSettings() = host.navigate(ROUTE_SETTINGS)
 
   fun showCustomHeadersSettings() = host.navigate(ROUTE_SETTINGS_CUSTOM_HEADERS)
