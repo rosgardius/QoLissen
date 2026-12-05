@@ -168,6 +168,8 @@ android {
   }
 }
 
+apply(from = "qolissen.gradle")
+
 java {
   toolchain {
     languageVersion = JavaLanguageVersion.of(25)

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- QoLissen: the minifiedTest E2E suite finds the launcher icon by the upstream name. -->
+<resources>
+    <string name="app_name" translatable="false">Lissen</string>
+</resources>

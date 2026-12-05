@@ -1,0 +1,12 @@
+// QoLissen fork settings. Kept out of build.gradle.kts so merges from upstream stay clean:
+// upstream edits that file with every release.
+
+androidComponents {
+  onVariants(selector().all()) { variant ->
+    // minified keeps the upstream id: the minifiedTest E2E suite targets org.grakovne.lissen.minified.
+    if (variant.buildType != 'minified') {
+      def suffix = android.buildTypes.getByName(variant.buildType).applicationIdSuffix ?: ''
+      variant.applicationId.set("io.github.rosgardius.qolissen$suffix".toString())
+    }
+  }
+}
