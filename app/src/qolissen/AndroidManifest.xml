@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- QoLissen additions to the upstream manifest: the in-app updater. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- lets a self-update go through without the install dialog (Android 12+) -->
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
+    <!-- keeps the hourly update check across reboots -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+    <application>
+        <activity
+            android:name="io.github.rosgardius.qolissen.update.ui.UpdatesActivity"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:theme="@style/Theme.Lissen" />
+
+        <activity
+            android:name="io.github.rosgardius.qolissen.update.ui.ReleasesActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Lissen" />
+
+        <service
+            android:name="io.github.rosgardius.qolissen.update.UpdateDownloadService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
+        <service
+            android:name="io.github.rosgardius.qolissen.update.UpdateJobService"
+            android:exported="true"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <receiver
+            android:name="io.github.rosgardius.qolissen.update.InstallResultReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name="io.github.rosgardius.qolissen.update.UpdateActionReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name="io.github.rosgardius.qolissen.update.PackageReplacedReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>

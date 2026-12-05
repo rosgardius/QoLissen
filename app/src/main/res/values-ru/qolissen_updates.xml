@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- QoLissen: in-app updater. -->
+<resources>
+    <string name="qol_updates_settings_title">Обновления</string>
+    <string name="qol_updates_settings_description">Версия %1$s</string>
+    <string name="qol_updates_settings_description_available">Доступна версия %1$s</string>
+
+    <string name="qol_updates_current_version">QoLissen %1$s</string>
+    <string name="qol_updates_last_check">Последняя проверка: %1$s</string>
+    <string name="qol_updates_never_checked">Обновления ещё не проверялись</string>
+
+    <string name="qol_updates_auto_check_title">Проверять обновления автоматически</string>
+    <string name="qol_updates_auto_check_description">Раз в час, когда есть интернет</string>
+    <string name="qol_updates_auto_install_title">Устанавливать автоматически</string>
+    <string name="qol_updates_auto_install_description">Без подтверждения. Во время воспроизведения установка откладывается</string>
+    <string name="qol_updates_auto_install_unavailable">Доступно на Android 12 и новее</string>
+
+    <string name="qol_updates_status_up_to_date">Установлена последняя версия</string>
+    <string name="qol_updates_status_available">Доступна QoLissen %1$s</string>
+    <string name="qol_updates_status_downloaded">Обновление скачано</string>
+    <string name="qol_updates_status_install_deferred">Обновление скачано и будет установлено после остановки воспроизведения</string>
+    <string name="qol_updates_status_playback_warning">На время установки воспроизведение остановится</string>
+    <string name="qol_updates_status_check_failed">Не удалось проверить обновления: %1$s</string>
+    <string name="qol_updates_status_download_failed">Не удалось скачать обновление: %1$s</string>
+    <string name="qol_updates_status_install_failed">Не удалось установить обновление: %1$s</string>
+    <string name="qol_updates_install_permission_text">Чтобы устанавливать обновления, разрешите QoLissen установку неизвестных приложений</string>
+    <string name="qol_updates_install_permission_action">Разрешить</string>
+
+    <string name="qol_updates_error_no_network">нет подключения к интернету</string>
+    <string name="qol_updates_error_github">GitHub недоступен</string>
+    <string name="qol_updates_error_rate_limit">GitHub временно ограничил число запросов, попробуйте позже</string>
+    <string name="qol_updates_error_storage">недостаточно места</string>
+    <string name="qol_updates_error_bad_apk">файл обновления повреждён</string>
+    <string name="qol_updates_error_signature">подпись обновления не совпадает с установленным приложением</string>
+    <string name="qol_updates_error_install_cancelled">установка отменена</string>
+    <string name="qol_updates_error_unknown">неизвестная ошибка</string>
+
+    <string name="qol_updates_release_notes_title">Что нового</string>
+    <string name="qol_updates_release_heading">QoLissen %1$s</string>
+    <string name="qol_updates_release_notes_unavailable">Описание недоступно</string>
+    <string name="qol_updates_all_releases_title">Открыть список изменений всех версий</string>
+    <string name="qol_updates_release_expanded">Развёрнуто</string>
+    <string name="qol_updates_release_collapsed">Свёрнуто</string>
+
+    <string name="qol_updates_button_check">Проверить обновления</string>
+    <string name="qol_updates_button_checking">Проверка…</string>
+    <string name="qol_updates_button_download">Скачать и установить (%1$s)</string>
+    <string name="qol_updates_button_downloading">Скачивание: %1$d %%</string>
+    <string name="qol_updates_button_paused">Пауза: %1$d %%</string>
+    <string name="qol_updates_button_install">Установить</string>
+    <string name="qol_updates_button_installing">Установка…</string>
+    <string name="qol_updates_button_retry">Повторить</string>
+    <string name="qol_updates_button_cancel">Отменить</string>
+    <string name="qol_updates_button_downloading_action">поставить на паузу</string>
+    <string name="qol_updates_button_paused_action">продолжить скачивание</string>
+
+    <string name="qol_updates_channel_available">Новые версии</string>
+    <string name="qol_updates_channel_available_description">Сообщает о выходе новой версии QoLissen</string>
+    <string name="qol_updates_channel_progress">Загрузка обновлений</string>
+    <string name="qol_updates_channel_progress_description">Ход скачивания и установки обновлений</string>
+
+    <string name="qol_updates_notification_available_title">Доступна QoLissen %1$s</string>
+    <string name="qol_updates_notification_available_text">Нажмите, чтобы открыть обновления</string>
+    <string name="qol_updates_notification_downloading_title">Скачивание QoLissen %1$s</string>
+    <string name="qol_updates_notification_paused_title">Скачивание QoLissen %1$s приостановлено</string>
+    <string name="qol_updates_notification_progress_text">%1$d %%</string>
+    <string name="qol_updates_notification_installing_title">Установка QoLissen %1$s</string>
+    <string name="qol_updates_notification_confirm_title">Обновление готово к установке</string>
+    <string name="qol_updates_notification_confirm_text">Нажмите, чтобы установить QoLissen %1$s</string>
+    <string name="qol_updates_notification_failed_title">Не удалось обновить QoLissen</string>
+    <string name="qol_updates_notification_installed_title">QoLissen обновлён</string>
+    <string name="qol_updates_notification_installed_text">Установлена версия %1$s</string>
+    <string name="qol_updates_notification_action_pause">Пауза</string>
+    <string name="qol_updates_notification_action_resume">Продолжить</string>
+    <string name="qol_updates_notification_action_cancel">Отменить</string>
+
+    <string name="qol_updates_toast_available">Доступна QoLissen %1$s. Обновить можно в настройках</string>
+</resources>

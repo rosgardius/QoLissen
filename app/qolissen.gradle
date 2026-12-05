@@ -3,18 +3,27 @@
 
 def qolissenBuild = (project.findProperty('qolissen.build') ?: '0').toString().toInteger()
 def upstreamVersion = android.defaultConfig.versionName.replace('-release', '')
+// GitHub API of the releases the updater installs from; a local build may point it at a test server.
+def updateApi = (project.findProperty('qolissen.updateApi') ?: 'https://api.github.com/repos/rosgardius/QoLissen').toString()
 
 android {
   defaultConfig {
     // N is the fork release number, passed by the release workflow; local builds are "dev".
     versionCode = Math.max(qolissenBuild, 1)
     versionName = "${qolissenBuild > 0 ? qolissenBuild : 'dev'} (Lissen $upstreamVersion)"
+    buildConfigField 'String', 'QOLISSEN_UPDATE_API', "\"$updateApi\""
   }
 
   buildTypes {
     release {
       ndk.abiFilters.add('arm64-v8a')
     }
+  }
+
+  // The fork's manifest additions (the updater) live apart from the upstream manifest:
+  // a build type manifest is merged over main, so every build type points at the same file.
+  ['debug', 'release', 'minified'].each { buildType ->
+    sourceSets.maybeCreate(buildType).manifest.srcFile 'src/qolissen/AndroidManifest.xml'
   }
 }
 

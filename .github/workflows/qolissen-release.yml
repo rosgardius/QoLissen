@@ -51,6 +51,24 @@ jobs:
           echo "previous=${last:+v$last}" >> "$GITHUB_OUTPUT"
           echo "upstream=$(sed -n 's/^ *versionName = "\(.*\)-release"$/\1/p' app/build.gradle.kts)" >> "$GITHUB_OUTPUT"
 
+      # The description is written for each release: release-notes/en.md and ru.md,
+      # both changed since the previous release.
+      - name: Check release notes
+        env:
+          PREVIOUS: ${{ steps.release.outputs.previous }}
+        run: |
+          for lang in en ru; do
+            file="release-notes/$lang.md"
+            if [ ! -s "$file" ]; then
+              echo "::error::$file is missing or empty"
+              exit 1
+            fi
+            if [ -n "$PREVIOUS" ] && git diff --quiet "$PREVIOUS" HEAD -- "$file"; then
+              echo "::error::$file is unchanged since $PREVIOUS"
+              exit 1
+            fi
+          done
+
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
@@ -82,28 +100,31 @@ jobs:
           if [ -f "$map/mapping.prt" ]; then ext=prt; else ext=txt; fi
           cp "$map/mapping.$ext" "$RUNNER_TEMP/QoLissen-$NUMBER-mapping.$ext"
 
+      # The app reads each language between its hidden markers and the full version from the title.
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
           NUMBER: ${{ steps.release.outputs.number }}
-          PREVIOUS: ${{ steps.release.outputs.previous }}
           UPSTREAM: ${{ steps.release.outputs.upstream }}
         run: |
           {
-            echo "Based on Lissen $UPSTREAM."
+            echo "<!-- notes:en -->"
+            cat release-notes/en.md
             echo
-            if [ -n "$PREVIOUS" ]; then
-              git log --first-parent --format='- %s' "$PREVIOUS..HEAD"
-            else
-              # first release: the fork has no upstream tags, take the base one from upstream
-              base="$UPSTREAM-release"
-              git fetch -q https://github.com/GrakovNe/lissen-android.git "refs/tags/$base:refs/tags/$base"
-              git log --first-parent --format='- %s' "$base..HEAD"
-            fi
+            echo "<!-- /notes:en -->"
+            echo
+            echo "---"
+            echo
+            echo "### Русский"
+            echo
+            echo "<!-- notes:ru -->"
+            cat release-notes/ru.md
+            echo
+            echo "<!-- /notes:ru -->"
           } > "$RUNNER_TEMP/notes.md"
           gh release create "v$NUMBER" \
             "$RUNNER_TEMP/QoLissen-$NUMBER.apk" \
             "$RUNNER_TEMP"/QoLissen-"$NUMBER"-mapping.* \
             --target "$GITHUB_SHA" \
-            --title "QoLissen $NUMBER" \
+            --title "QoLissen $NUMBER (Lissen $UPSTREAM)" \
             --notes-file "$RUNNER_TEMP/notes.md"

@@ -31,6 +31,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import io.github.rosgardius.qolissen.update.ui.UpdatesSettingsItem
 import org.grakovne.lissen.R
 import org.grakovne.lissen.ui.navigation.AppNavigationService
 import org.grakovne.lissen.ui.screens.settings.advanced.AdvancedSettingsNavigationItemComposable
@@ -110,6 +111,8 @@ fun SettingsScreen(
             description = stringResource(R.string.settings_screen_advanced_preferences_description),
             onclick = { navController.showAdvancedSettings() },
           )
+
+          UpdatesSettingsItem()
 
           GitHubLinkComposable()
         }

@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- QoLissen: in-app updater. Translated to Russian only; other languages fall back to English. -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <string name="qol_updates_settings_title">Updates</string>
+    <string name="qol_updates_settings_description">Version %1$s</string>
+    <string name="qol_updates_settings_description_available">Version %1$s is available</string>
+
+    <string name="qol_updates_current_version">QoLissen %1$s</string>
+    <string name="qol_updates_last_check">Last checked: %1$s</string>
+    <string name="qol_updates_never_checked">Updates have not been checked yet</string>
+
+    <string name="qol_updates_auto_check_title">Check for updates automatically</string>
+    <string name="qol_updates_auto_check_description">Once an hour, when online</string>
+    <string name="qol_updates_auto_install_title">Install automatically</string>
+    <string name="qol_updates_auto_install_description">Without confirmation. Installation waits while a book is playing</string>
+    <string name="qol_updates_auto_install_unavailable">Available on Android 12 and later</string>
+
+    <string name="qol_updates_status_up_to_date">The latest version is installed</string>
+    <string name="qol_updates_status_available">QoLissen %1$s is available</string>
+    <string name="qol_updates_status_downloaded">The update is downloaded</string>
+    <string name="qol_updates_status_install_deferred">The update is downloaded and will be installed once playback stops</string>
+    <string name="qol_updates_status_playback_warning">Playback will stop during installation</string>
+    <string name="qol_updates_status_check_failed">Could not check for updates: %1$s</string>
+    <string name="qol_updates_status_download_failed">Could not download the update: %1$s</string>
+    <string name="qol_updates_status_install_failed">Could not install the update: %1$s</string>
+    <string name="qol_updates_install_permission_text">To install updates, allow QoLissen to install unknown apps</string>
+    <string name="qol_updates_install_permission_action">Allow</string>
+
+    <string name="qol_updates_error_no_network">no internet connection</string>
+    <string name="qol_updates_error_github">GitHub is unavailable</string>
+    <string name="qol_updates_error_rate_limit">GitHub has temporarily limited requests, try again later</string>
+    <string name="qol_updates_error_storage">not enough storage</string>
+    <string name="qol_updates_error_bad_apk">the update file is damaged</string>
+    <string name="qol_updates_error_signature">the update signature does not match the installed app</string>
+    <string name="qol_updates_error_install_cancelled">installation cancelled</string>
+    <string name="qol_updates_error_unknown">unknown error</string>
+
+    <string name="qol_updates_release_notes_title">What\'s new</string>
+    <string name="qol_updates_release_heading">QoLissen %1$s</string>
+    <string name="qol_updates_release_notes_unavailable">No description available</string>
+    <string name="qol_updates_all_releases_title">Open the changes of all versions</string>
+    <string name="qol_updates_release_expanded">Expanded</string>
+    <string name="qol_updates_release_collapsed">Collapsed</string>
+
+    <string name="qol_updates_button_check">Check for updates</string>
+    <string name="qol_updates_button_checking">Checking…</string>
+    <string name="qol_updates_button_download">Download and install (%1$s)</string>
+    <string name="qol_updates_button_downloading">Downloading: %1$d%%</string>
+    <string name="qol_updates_button_paused">Paused: %1$d%%</string>
+    <string name="qol_updates_button_install">Install</string>
+    <string name="qol_updates_button_installing">Installing…</string>
+    <string name="qol_updates_button_retry">Retry</string>
+    <string name="qol_updates_button_cancel">Cancel</string>
+    <string name="qol_updates_button_downloading_action">pause</string>
+    <string name="qol_updates_button_paused_action">resume downloading</string>
+
+    <string name="qol_updates_channel_available">New versions</string>
+    <string name="qol_updates_channel_available_description">Tells when a new QoLissen version is out</string>
+    <string name="qol_updates_channel_progress">Update downloads</string>
+    <string name="qol_updates_channel_progress_description">Progress of downloading and installing updates</string>
+
+    <string name="qol_updates_notification_available_title">QoLissen %1$s is available</string>
+    <string name="qol_updates_notification_available_text">Tap to open updates</string>
+    <string name="qol_updates_notification_downloading_title">Downloading QoLissen %1$s</string>
+    <string name="qol_updates_notification_paused_title">Downloading QoLissen %1$s is paused</string>
+    <string name="qol_updates_notification_progress_text">%1$d%%</string>
+    <string name="qol_updates_notification_installing_title">Installing QoLissen %1$s</string>
+    <string name="qol_updates_notification_confirm_title">The update is ready to install</string>
+    <string name="qol_updates_notification_confirm_text">Tap to install QoLissen %1$s</string>
+    <string name="qol_updates_notification_failed_title">Could not update QoLissen</string>
+    <string name="qol_updates_notification_installed_title">QoLissen is updated</string>
+    <string name="qol_updates_notification_installed_text">Version %1$s is installed</string>
+    <string name="qol_updates_notification_action_pause">Pause</string>
+    <string name="qol_updates_notification_action_resume">Resume</string>
+    <string name="qol_updates_notification_action_cancel">Cancel</string>
+
+    <string name="qol_updates_toast_available">QoLissen %1$s is available. You can update it in Settings</string>
+</resources>
