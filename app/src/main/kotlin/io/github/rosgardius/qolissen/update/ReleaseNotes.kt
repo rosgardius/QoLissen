@@ -17,9 +17,11 @@ sealed interface NotesBlock {
 }
 
 /**
- * Release descriptions. The release workflow puts each language between hidden markers:
- * `<!-- notes:en -->` … `<!-- /notes:en -->`, the same for `ru`. Older releases have none,
- * their whole body is shown.
+ * Release descriptions. The release workflow puts English between hidden markers,
+ * `<!-- notes:en -->` … `<!-- /notes:en -->`, and every other language inside a comment of its
+ * own, `<!-- notes:ru` … `/notes:ru -->`, so that the release page shows English alone. Release 2
+ * had the Russian text between visible markers too. Older releases have none, their whole body
+ * is shown.
  */
 object ReleaseNotes {
   private const val DEFAULT_LANGUAGE = "en"
@@ -44,9 +46,16 @@ object ReleaseNotes {
   ): String? {
     val start = "<!-- notes:$language -->"
     val end = "<!-- /notes:$language -->"
-    val from = body.indexOf(start).takeIf { it >= 0 } ?: return null
-    val to = body.indexOf(end, from).takeIf { it >= 0 } ?: return null
-    return body.substring(from + start.length, to).trim()
+    val from = body.indexOf(start)
+    val to = if (from >= 0) body.indexOf(end, from) else -1
+    if (to >= 0) return body.substring(from + start.length, to).trim()
+
+    val quoted = Regex.escape(language)
+    return Regex("""<!--\s*notes:$quoted\s*\n(.*?)\n\s*/notes:$quoted\s*-->""", RegexOption.DOT_MATCHES_ALL)
+      .find(body)
+      ?.groupValues
+      ?.get(1)
+      ?.trim()
   }
 
   /** Headings, list items and plain lines of a small markdown text. */

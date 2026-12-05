@@ -67,6 +67,11 @@ jobs:
               echo "::error::$file is unchanged since $PREVIOUS"
               exit 1
             fi
+            # the notes go inside HTML comments, which "-->" would end
+            if grep -q -- '-->' "$file"; then
+              echo "::error::$file contains -->"
+              exit 1
+            fi
           done
 
       - uses: actions/setup-java@v6
@@ -113,14 +118,11 @@ jobs:
             echo
             echo "<!-- /notes:en -->"
             echo
-            echo "---"
-            echo
-            echo "### Русский"
-            echo
-            echo "<!-- notes:ru -->"
+            # hidden on the release page, read by the app
+            echo "<!-- notes:ru"
             cat release-notes/ru.md
             echo
-            echo "<!-- /notes:ru -->"
+            echo "/notes:ru -->"
           } > "$RUNNER_TEMP/notes.md"
           gh release create "v$NUMBER" \
             "$RUNNER_TEMP/QoLissen-$NUMBER.apk" \

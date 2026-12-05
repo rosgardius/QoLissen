@@ -32,6 +32,25 @@ class ReleaseNotesTest {
   }
 
   @Test
+  fun `reads a language hidden in a comment`() {
+    val hidden =
+      """
+      <!-- notes:en -->
+      ## New
+      - Updates from the app
+      <!-- /notes:en -->
+
+      <!-- notes:ru
+      ## Новое
+      - Обновления из приложения
+      /notes:ru -->
+      """.trimIndent()
+
+    assertEquals("## Новое\n- Обновления из приложения", ReleaseNotes.localized(hidden, "ru"))
+    assertEquals("## New\n- Updates from the app", ReleaseNotes.localized(hidden, "de"))
+  }
+
+  @Test
   fun `a body without markers is shown whole`() {
     assertEquals("Based on Lissen 1.13.6.\n\n- fix: a thing", ReleaseNotes.localized("Based on Lissen 1.13.6.\n\n- fix: a thing", "ru"))
   }
