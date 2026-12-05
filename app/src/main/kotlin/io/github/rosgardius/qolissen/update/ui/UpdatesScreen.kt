@@ -6,7 +6,6 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import android.text.format.DateUtils
-import android.text.format.Formatter
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -365,7 +364,7 @@ private fun UpdateActionBar(
 
       is UpdateStatus.Available -> {
         MainAction(
-          stringResource(R.string.qol_updates_button_download, Formatter.formatShortFileSize(context, status.release.apkSize)),
+          stringResource(R.string.qol_updates_button_download, megabytes(status.release.apkSize)),
           onDownload,
         )
       }
@@ -495,6 +494,11 @@ private fun ActionButton(
     )
   }
 }
+
+/** The size in megabytes with one decimal, 10,6 MB, counted in 1024s as file managers do. */
+@Composable
+private fun megabytes(bytes: Long): String =
+  stringResource(R.string.qol_updates_size_mb, String.format(Locale.getDefault(), "%.1f", bytes / (1024.0 * 1024.0)))
 
 private fun formatTime(
   context: Context,

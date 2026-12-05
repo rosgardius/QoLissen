@@ -45,6 +45,7 @@
     <string name="qol_updates_button_check">Check for updates</string>
     <string name="qol_updates_button_checking">Checking…</string>
     <string name="qol_updates_button_download">Download and install (%1$s)</string>
+    <string name="qol_updates_size_mb">%1$s MB</string>
     <string name="qol_updates_button_downloading">Downloading: %1$d%%</string>
     <string name="qol_updates_button_paused">Paused: %1$d%%</string>
     <string name="qol_updates_button_install">Install</string>
