@@ -1,5 +1,6 @@
 # QoLissen: builds a signed release from main and publishes it as GitHub Release vN
-# with QoLissen-N.apk and its R8 mapping QoLissen-N-mapping.prt (.txt if R8 wrote the plain format).
+# with QoLissen-N.apk, its R8 mapping QoLissen-N-mapping.prt (.txt if R8 wrote the plain format) and
+# qolissen.json, the manifest the in-app updater reads: every release so far with its notes.
 # N is the next fork release number; the in-app updater compares it as versionCode.
 # Run: gh workflow run qolissen-release.yml -R rosgardius/QoLissen
 name: QoLissen Release
@@ -67,12 +68,23 @@ jobs:
               echo "::error::$file is unchanged since $PREVIOUS"
               exit 1
             fi
-            # the notes go inside HTML comments, which "-->" would end
-            if grep -q -- '-->' "$file"; then
-              echo "::error::$file contains -->"
-              exit 1
-            fi
           done
+
+      # The manifest of the previous release carries the history the new one extends.
+      - name: Get previous manifest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREVIOUS: ${{ steps.release.outputs.previous }}
+        run: |
+          if [ -z "$PREVIOUS" ]; then
+            echo '{"format":1,"releases":[]}' > "$RUNNER_TEMP/previous.json"
+            exit 0
+          fi
+          if ! gh release download "$PREVIOUS" -R "$GITHUB_REPOSITORY" -p qolissen.json -O "$RUNNER_TEMP/previous.json"; then
+            echo "::error::$PREVIOUS has no qolissen.json"
+            exit 1
+          fi
+          jq -e '.releases | type == "array"' "$RUNNER_TEMP/previous.json" > /dev/null
 
       - uses: actions/setup-java@v6
         with:
@@ -105,28 +117,46 @@ jobs:
           if [ -f "$map/mapping.prt" ]; then ext=prt; else ext=txt; fi
           cp "$map/mapping.$ext" "$RUNNER_TEMP/QoLissen-$NUMBER-mapping.$ext"
 
-      # The app reads each language between its hidden markers and the full version from the title.
+      # The new release goes first, before the history of the previous manifest.
+      - name: Build manifest
+        env:
+          NUMBER: ${{ steps.release.outputs.number }}
+          UPSTREAM: ${{ steps.release.outputs.upstream }}
+        run: |
+          jq \
+            --argjson number "$NUMBER" \
+            --arg version "$NUMBER (Lissen $UPSTREAM)" \
+            --arg published "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            --arg url "https://github.com/$GITHUB_REPOSITORY/releases/download/v$NUMBER/QoLissen-$NUMBER.apk" \
+            --argjson size "$(stat -c %s "$RUNNER_TEMP/QoLissen-$NUMBER.apk")" \
+            --rawfile en release-notes/en.md \
+            --rawfile ru release-notes/ru.md \
+            '{
+              format: 1,
+              releases: (
+                [{
+                  number: $number,
+                  version: $version,
+                  published: $published,
+                  apk: {url: $url, size: $size},
+                  notes: {en: ($en | sub("\\s+$"; "")), ru: ($ru | sub("\\s+$"; ""))}
+                }]
+                + [.releases[] | select(.number != $number)]
+              )
+            }' "$RUNNER_TEMP/previous.json" > "$RUNNER_TEMP/qolissen.json"
+          jq -r '.releases[] | "\(.number) \(.version)"' "$RUNNER_TEMP/qolissen.json"
+
+      # The page shows the English notes; the app reads both languages from qolissen.json.
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
           NUMBER: ${{ steps.release.outputs.number }}
           UPSTREAM: ${{ steps.release.outputs.upstream }}
         run: |
-          {
-            echo "<!-- notes:en -->"
-            cat release-notes/en.md
-            echo
-            echo "<!-- /notes:en -->"
-            echo
-            # hidden on the release page, read by the app
-            echo "<!-- notes:ru"
-            cat release-notes/ru.md
-            echo
-            echo "/notes:ru -->"
-          } > "$RUNNER_TEMP/notes.md"
           gh release create "v$NUMBER" \
             "$RUNNER_TEMP/QoLissen-$NUMBER.apk" \
             "$RUNNER_TEMP"/QoLissen-"$NUMBER"-mapping.* \
+            "$RUNNER_TEMP/qolissen.json" \
             --target "$GITHUB_SHA" \
             --title "QoLissen $NUMBER (Lissen $UPSTREAM)" \
-            --notes-file "$RUNNER_TEMP/notes.md"
+            --notes-file release-notes/en.md

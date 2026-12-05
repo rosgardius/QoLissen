@@ -3,15 +3,15 @@
 
 def qolissenBuild = (project.findProperty('qolissen.build') ?: '0').toString().toInteger()
 def upstreamVersion = android.defaultConfig.versionName.replace('-release', '')
-// GitHub API of the releases the updater installs from; a local build may point it at a test server.
-def updateApi = (project.findProperty('qolissen.updateApi') ?: 'https://api.github.com/repos/rosgardius/QoLissen').toString()
+// The release manifest the updater reads; a local build may point it at a test server.
+def updateUrl = (project.findProperty('qolissen.updateUrl') ?: 'https://github.com/rosgardius/QoLissen/releases/latest/download/qolissen.json').toString()
 
 android {
   defaultConfig {
     // N is the fork release number, passed by the release workflow; local builds are "dev".
     versionCode = Math.max(qolissenBuild, 1)
     versionName = "${qolissenBuild > 0 ? qolissenBuild : 'dev'} (Lissen $upstreamVersion)"
-    buildConfigField 'String', 'QOLISSEN_UPDATE_API', "\"$updateApi\""
+    buildConfigField 'String', 'QOLISSEN_UPDATE_URL', "\"$updateUrl\""
   }
 
   buildTypes {

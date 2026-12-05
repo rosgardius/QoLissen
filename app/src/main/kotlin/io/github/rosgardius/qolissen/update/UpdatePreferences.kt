@@ -44,6 +44,15 @@ class UpdatePreferences
           .orEmpty()
       set(value) = prefs.edit { putString(KEY_RELEASES, releasesAdapter.toJson(value)) }
 
+    /** The release manifest as last downloaded, answered from when GitHub says it has not changed. */
+    var manifest: String?
+      get() = prefs.getString(KEY_MANIFEST, null)
+      set(value) = prefs.edit { putString(KEY_MANIFEST, value) }
+
+    var manifestEtag: String?
+      get() = prefs.getString(KEY_MANIFEST_ETAG, null)
+      set(value) = prefs.edit { putString(KEY_MANIFEST_ETAG, value) }
+
     /** The release the "new version" notification was shown for. */
     var notifiedNumber: Int
       get() = prefs.getInt(KEY_NOTIFIED, 0)
@@ -81,6 +90,8 @@ class UpdatePreferences
       private const val KEY_AUTO_INSTALL = "auto_install"
       private const val KEY_LAST_CHECK = "last_check_at"
       private const val KEY_RELEASES = "releases"
+      private const val KEY_MANIFEST = "manifest"
+      private const val KEY_MANIFEST_ETAG = "manifest_etag"
       private const val KEY_NOTIFIED = "notified_number"
       private const val KEY_REMINDER = "last_reminder_at"
       private const val KEY_INSTALLING = "installing_number"

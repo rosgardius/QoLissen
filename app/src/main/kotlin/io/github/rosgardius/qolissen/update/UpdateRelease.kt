@@ -10,7 +10,8 @@ import com.squareup.moshi.JsonClass
 data class UpdateRelease(
   val number: Int,
   val version: String,
-  val body: String,
+  /** The release notes by language code; empty in releases cached by older builds. */
+  val notes: Map<String, String> = emptyMap(),
   val apkUrl: String,
   val apkSize: Long,
   /** When the release was published, epoch millis; absent in releases cached by older builds. */

@@ -16,52 +16,23 @@ sealed interface NotesBlock {
   ) : NotesBlock
 }
 
-/**
- * Release descriptions. The release workflow puts English between hidden markers,
- * `<!-- notes:en -->` … `<!-- /notes:en -->`, and every other language inside a comment of its
- * own, `<!-- notes:ru` … `/notes:ru -->`, so that the release page shows English alone. Release 2
- * had the Russian text between visible markers too. Older releases have none, their whole body
- * is shown.
- */
+/** Release descriptions: the release manifest carries them in markdown, by language. */
 object ReleaseNotes {
   private const val DEFAULT_LANGUAGE = "en"
 
-  private val comment = Regex("<!--.*?-->", RegexOption.DOT_MATCHES_ALL)
   private val heading = Regex("^#{1,6}\\s+(.*)$")
   private val item = Regex("^[-*+]\\s+(.*)$")
   private val link = Regex("\\[([^\\]]+)]\\([^)]*\\)")
 
-  /** The text in [language], else in English, else the whole body. */
+  /** The text in [language], else in English, else none. */
   fun localized(
-    body: String,
+    notes: Map<String, String>,
     language: String,
-  ): String =
-    section(body, language)
-      ?: section(body, DEFAULT_LANGUAGE)
-      ?: body.replace(comment, "")
-
-  private fun section(
-    body: String,
-    language: String,
-  ): String? {
-    val start = "<!-- notes:$language -->"
-    val end = "<!-- /notes:$language -->"
-    val from = body.indexOf(start)
-    val to = if (from >= 0) body.indexOf(end, from) else -1
-    if (to >= 0) return body.substring(from + start.length, to).trim()
-
-    val quoted = Regex.escape(language)
-    return Regex("""<!--\s*notes:$quoted\s*\n(.*?)\n\s*/notes:$quoted\s*-->""", RegexOption.DOT_MATCHES_ALL)
-      .find(body)
-      ?.groupValues
-      ?.get(1)
-      ?.trim()
-  }
+  ): String = notes[language] ?: notes[DEFAULT_LANGUAGE] ?: ""
 
   /** Headings, list items and plain lines of a small markdown text. */
   fun parse(text: String): List<NotesBlock> =
     text
-      .replace(comment, "")
       .lines()
       .map { it.trim() }
       .filter { it.isNotEmpty() && !it.all { char -> char == '-' || char == '*' || char == '_' } }

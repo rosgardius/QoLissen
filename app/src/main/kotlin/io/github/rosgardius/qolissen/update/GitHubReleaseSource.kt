@@ -3,11 +3,9 @@ package io.github.rosgardius.qolissen.update
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
-import com.squareup.moshi.Json
 import com.squareup.moshi.JsonClass
 import com.squareup.moshi.JsonDataException
 import com.squareup.moshi.Moshi
-import com.squareup.moshi.Types
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -20,22 +18,31 @@ import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
 
+/**
+ * `qolissen.json`, attached to every release: all releases so far, newest first. The release
+ * workflow builds it from the previous release's copy and the notes in `release-notes/`.
+ */
 @JsonClass(generateAdapter = true)
-internal data class GitHubRelease(
-  @Json(name = "tag_name") val tagName: String,
-  val name: String?,
-  val body: String?,
-  val draft: Boolean = false,
-  val prerelease: Boolean = false,
-  val assets: List<GitHubAsset> = emptyList(),
-  @Json(name = "published_at") val publishedAt: String? = null,
+internal data class ReleaseManifest(
+  val releases: List<ManifestRelease> = emptyList(),
 )
 
 @JsonClass(generateAdapter = true)
-internal data class GitHubAsset(
-  val name: String,
+internal data class ManifestRelease(
+  val number: Int,
+  /** "N (Lissen X.Y.Z)". */
+  val version: String,
+  /** ISO 8601, UTC. */
+  val published: String? = null,
+  val apk: ManifestApk,
+  /** Markdown by language code: "en", "ru". */
+  val notes: Map<String, String> = emptyMap(),
+)
+
+@JsonClass(generateAdapter = true)
+internal data class ManifestApk(
+  val url: String,
   val size: Long,
-  @Json(name = "browser_download_url") val downloadUrl: String,
 )
 
 /** HTTP for the updater: GitHub only, apart from the client that talks to the ABS server. */
@@ -74,82 +81,80 @@ class UpdateHttp
     }
   }
 
+/**
+ * Reads the release manifest of the latest release. The address is not GitHub's API, so the
+ * API's 60 requests an hour do not apply, and the file is asked with its ETag: until a new
+ * release comes out, GitHub answers 304 without the file.
+ */
 @Singleton
 class GitHubReleaseSource
   @Inject
   constructor(
     private val http: UpdateHttp,
+    private val prefs: UpdatePreferences,
   ) {
     suspend fun fetch(): List<UpdateRelease> =
       withContext(Dispatchers.IO) {
+        val cached = prefs.manifest
         val request =
           Request
             .Builder()
-            .url("${BuildConfig.QOLISSEN_UPDATE_API}/releases?per_page=$PAGE_SIZE")
-            .header("Accept", "application/vnd.github+json")
+            .url(BuildConfig.QOLISSEN_UPDATE_URL)
+            .apply { prefs.manifestEtag?.takeIf { cached != null }?.let { header("If-None-Match", it) } }
             .build()
 
-        val json =
+        // the response, and its ETag when it is a new file
+        val (json, etag) =
           try {
             http.client.newCall(request).execute().use { response ->
-              val limited = response.code == 403 || response.code == 429
-              if (limited && response.header("x-ratelimit-remaining") == "0") throw UpdateException(UpdateError.RATE_LIMIT)
-              if (!response.isSuccessful) throw UpdateException(UpdateError.GITHUB)
-              response.body.string()
+              when {
+                response.code == HTTP_NOT_MODIFIED && cached != null -> cached to null
+                response.code == HTTP_TOO_MANY_REQUESTS -> throw UpdateException(UpdateError.RATE_LIMIT)
+                !response.isSuccessful -> throw UpdateException(UpdateError.GITHUB)
+                else -> response.body.string() to response.header("ETag")
+              }
             }
           } catch (e: IOException) {
             throw UpdateException(http.errorOf(e), e)
           }
 
-        try {
-          parseReleases(json)
-        } catch (e: JsonDataException) {
-          throw UpdateException(UpdateError.GITHUB, e)
-        } catch (e: IOException) {
-          throw UpdateException(UpdateError.GITHUB, e)
+        val releases =
+          try {
+            parseManifest(json)
+          } catch (e: JsonDataException) {
+            throw UpdateException(UpdateError.GITHUB, e)
+          } catch (e: IOException) {
+            throw UpdateException(UpdateError.GITHUB, e)
+          }
+
+        if (json !== cached) {
+          prefs.manifest = json
+          prefs.manifestEtag = etag
         }
+        releases
       }
 
     companion object {
-      private const val PAGE_SIZE = 100
+      private const val HTTP_NOT_MODIFIED = 304
+      private const val HTTP_TOO_MANY_REQUESTS = 429
     }
   }
 
-private val tag = Regex("^v(\\d+)$")
+private val manifestAdapter = Moshi.Builder().build().adapter(ReleaseManifest::class.java)
 
-private val releasesAdapter =
-  Moshi
-    .Builder()
-    .build()
-    .adapter<List<GitHubRelease>>(Types.newParameterizedType(List::class.java, GitHubRelease::class.java))
-
-/** Published releases `vN` that carry `QoLissen-N.apk`, newest first. */
-internal fun parseReleases(json: String): List<UpdateRelease> =
-  releasesAdapter
+/** The releases of a manifest, newest first. */
+internal fun parseManifest(json: String): List<UpdateRelease> =
+  manifestAdapter
     .fromJson(json)
+    ?.releases
     .orEmpty()
-    .asSequence()
-    .filter { !it.draft && !it.prerelease }
-    .mapNotNull { release ->
-      val number =
-        tag
-          .matchEntire(release.tagName)
-          ?.groupValues
-          ?.get(1)
-          ?.toIntOrNull() ?: return@mapNotNull null
-      val apk = release.assets.firstOrNull { it.name == "QoLissen-$number.apk" } ?: return@mapNotNull null
+    .map { release ->
       UpdateRelease(
-        number = number,
-        // the title is "QoLissen N (Lissen X.Y.Z)"; the first releases were titled "QoLissen N"
-        version =
-          release.name
-            ?.removePrefix("QoLissen")
-            ?.trim()
-            ?.takeIf { it.isNotEmpty() } ?: number.toString(),
-        body = release.body.orEmpty(),
-        apkUrl = apk.downloadUrl,
-        apkSize = apk.size,
-        publishedAt = release.publishedAt?.let { runCatching { Instant.parse(it).toEpochMilli() }.getOrNull() },
+        number = release.number,
+        version = release.version,
+        notes = release.notes,
+        apkUrl = release.apk.url,
+        apkSize = release.apk.size,
+        publishedAt = release.published?.let { runCatching { Instant.parse(it).toEpochMilli() }.getOrNull() },
       )
     }.sortedByDescending { it.number }
-    .toList()

@@ -88,22 +88,11 @@ class UpdateManager
 
     /**
      * Asks GitHub for releases. Returns the newest release above the installed one, null when there
-     * is none or the check failed. A check younger than [CHECK_CACHE_MS] answers from what it saw:
-     * GitHub allows 60 requests an hour from one address without an account, and pressing the
-     * button again and again must not use them up.
+     * is none or the check failed.
      */
     suspend fun check(byUser: Boolean): UpdateRelease? =
       checkLock.withLock {
         if (busy) return@withLock _state.value.latest
-
-        val since = prefs.lastCheckAt?.let { System.currentTimeMillis() - it }
-        if (since != null && since in 0 until CHECK_CACHE_MS) {
-          Timber.d("Update check answered from the check ${since / 1000} s ago")
-          val latest = _state.value.latest
-          // a failure shown before turns back into what the last check found
-          setStatus(statusOf(latest))
-          return@withLock latest
-        }
 
         val before = status
         Timber.d("Update check asks GitHub (byUser=$byUser)")
@@ -319,6 +308,5 @@ class UpdateManager
 
     companion object {
       private const val SYNC_GRACE_MS = 3_000L
-      private const val CHECK_CACHE_MS = 60_000L
     }
   }

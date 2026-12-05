@@ -31,7 +31,7 @@ import java.util.Locale
 @Composable
 internal fun ReleaseNotesBody(release: UpdateRelease) {
   val language = Locale.getDefault().language
-  val blocks = remember(release, language) { ReleaseNotes.parse(ReleaseNotes.localized(release.body, language)) }
+  val blocks = remember(release, language) { ReleaseNotes.parse(ReleaseNotes.localized(release.notes, language)) }
   if (blocks.isEmpty()) {
     NotesText(stringResource(R.string.qol_updates_release_notes_unavailable))
   }
