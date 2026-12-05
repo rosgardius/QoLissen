@@ -685,6 +685,7 @@ fun InfoRow(
   textValue: String,
   onClick: (() -> Unit)? = null,
   testTag: String? = null,
+  valueModifier: Modifier = Modifier,
 ) {
   Spacer(modifier = Modifier.height(8.dp))
 
@@ -730,6 +731,7 @@ fun InfoRow(
         ),
       maxLines = 1,
       overflow = TextOverflow.Ellipsis,
+      modifier = valueModifier,
     )
   }
 }

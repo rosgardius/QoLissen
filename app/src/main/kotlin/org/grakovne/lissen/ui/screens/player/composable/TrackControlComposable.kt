@@ -32,14 +32,20 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
+import io.github.rosgardius.qolissen.a11y.QuietLiveValue
+import io.github.rosgardius.qolissen.a11y.quietLive
+import io.github.rosgardius.qolissen.a11y.spokenDuration
 import org.grakovne.lissen.R
 import org.grakovne.lissen.common.withHaptic
 import org.grakovne.lissen.domain.SeekTime
@@ -82,15 +88,53 @@ fun TrackControlComposable(
         .padding(horizontal = 12.dp),
   ) {
     val positionLabel = stringResource(R.string.a11y_playback_position)
+
+    // QoLissen: the screen reader gets the position as of the last move of the slider, so playback sends no
+    // change on every tick; quietLive gives it the current position whenever it reads the slider
+    var announcedPosition by remember { mutableDoubleStateOf(0.0) }
+    var announcedDuration by remember { mutableDoubleStateOf(0.0) }
     val spokenPosition =
       stringResource(
         R.string.a11y_position_of,
-        spokenDuration(sliderPosition.toInt()),
-        spokenDuration(currentTrackDuration.toInt()),
+        spokenDuration(announcedPosition.toInt()),
+        spokenDuration(announcedDuration.toInt()),
       )
+    val resources = LocalResources.current
 
     Column(
-      modifier = Modifier.fillMaxWidth(),
+      modifier =
+        Modifier
+          .fillMaxWidth()
+          .quietLive("position") {
+            val duration = viewModel.currentChapterDuration.value
+            val position = if (isDragging) sliderPosition else safeSliderPosition(viewModel.currentChapterPosition.value, duration)
+            QuietLiveValue(
+              stateDescription =
+                resources.getString(
+                  R.string.a11y_position_of,
+                  spokenDuration(resources, position.toInt()),
+                  spokenDuration(resources, duration.toInt()),
+                ),
+              range = 0f..safeSliderDuration(duration),
+              current = position.toFloat(),
+            )
+          }.clearAndSetSemantics {
+            contentDescription = positionLabel
+            stateDescription = spokenPosition
+            progressBarRangeInfo =
+              ProgressBarRangeInfo(
+                current = announcedPosition.toFloat(),
+                range = 0f..safeSliderDuration(announcedDuration),
+              )
+            setProgress { target ->
+              val position = target.coerceIn(0f, safeSliderDuration(currentTrackDuration)).toDouble()
+              sliderPosition = position
+              announcedPosition = position
+              announcedDuration = currentTrackDuration
+              viewModel.seekTo(position)
+              true
+            }
+          },
     ) {
       Slider(
         value = sliderPosition.toFloat(),
@@ -108,13 +152,7 @@ fun TrackControlComposable(
             thumbColor = colorScheme.primary,
             activeTrackColor = colorScheme.primary,
           ),
-        modifier =
-          Modifier
-            .fillMaxWidth()
-            .semantics {
-              contentDescription = positionLabel
-              stateDescription = spokenPosition
-            },
+        modifier = Modifier.fillMaxWidth(),
       )
     }
 

@@ -33,6 +33,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
@@ -40,6 +43,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.text.HtmlCompat
+import io.github.rosgardius.qolissen.a11y.QuietLiveValue
+import io.github.rosgardius.qolissen.a11y.quietLive
 import org.grakovne.lissen.R
 import org.grakovne.lissen.domain.DetailedItem
 import org.grakovne.lissen.domain.LibraryType
@@ -167,10 +172,16 @@ fun MediaDetailComposable(
               textValue = it.toInt().formatTime(),
             )
 
+            // QoLissen: read as it is when the screen reader reads it, without a change per second
+            val announcedRemaining = remember { (it - totalPosition).toInt().formatTime() }
             InfoRow(
               icon = Icons.Filled.HourglassEmpty,
               label = stringResource(R.string.playing_item_details_time_remaining),
               textValue = (it - totalPosition).toInt().formatTime(),
+              valueModifier =
+                Modifier
+                  .quietLive("remaining") { QuietLiveValue(text = (it - playingViewModel.totalPosition.value).toInt().formatTime()) }
+                  .clearAndSetSemantics { text = AnnotatedString(announcedRemaining) },
             )
           }
         }

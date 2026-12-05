@@ -29,10 +29,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.rosgardius.qolissen.a11y.QuietLiveValue
+import io.github.rosgardius.qolissen.a11y.quietLive
 import kotlinx.coroutines.launch
 import org.grakovne.lissen.R
 import org.grakovne.lissen.content.cache.persistent.CacheState
@@ -173,7 +178,28 @@ fun NavigationBarComposable(
           ),
       )
 
+      // QoLissen: the countdown is read as it is when the screen reader reads the item, without a change per second
+      val timerLabel = stringResource(R.string.player_screen_timer_navigation)
+      val announcedTimer = remember(timerOption) { timerRemaining?.toInt()?.formatTime(false) ?: timerLabel }
+
       NavigationBarItem(
+        modifier =
+          Modifier.quietLive("timer") {
+            when (playerViewModel.timerOption.value) {
+              is DurationTimerOption, CurrentEpisodeTimerOption -> {
+                QuietLiveValue(
+                  text =
+                    playerViewModel.timerRemaining.value
+                      ?.toInt()
+                      ?.formatTime(false) ?: timerLabel,
+                )
+              }
+
+              else -> {
+                QuietLiveValue()
+              }
+            }
+          },
         icon = {
           Icon(
             when (timerOption) {
@@ -196,6 +222,7 @@ fun NavigationBarComposable(
                 style = labelStyle,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.clearAndSetSemantics { text = AnnotatedString(announcedTimer) },
               )
             }
 
