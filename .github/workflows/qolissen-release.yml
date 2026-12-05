@@ -1,0 +1,102 @@
+# QoLissen: builds a signed release from main and publishes it as GitHub Release vN.
+# N is the next fork release number; the in-app updater compares it as versionCode.
+# Run: gh workflow run qolissen-release.yml -R rosgardius/QoLissen
+name: QoLissen Release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: qolissen-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Check branch
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Releases are built from main only"
+          exit 1
+
+      - name: Check signing secrets
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$RELEASE_KEYSTORE_BASE64" ]; then
+            echo "::error::Signing secrets are not set"
+            exit 1
+          fi
+
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Pick release number
+        id: release
+        run: |
+          if git tag --points-at HEAD | grep -qE '^v[0-9]+$'; then
+            echo "::error::This commit is already released as $(git tag --points-at HEAD | grep -E '^v[0-9]+$')"
+            exit 1
+          fi
+          last=$(git tag --list 'v*' | grep -E '^v[0-9]+$' | sed 's/^v//' | sort -n | tail -1)
+          echo "number=$(( ${last:-0} + 1 ))" >> "$GITHUB_OUTPUT"
+          echo "previous=${last:+v$last}" >> "$GITHUB_OUTPUT"
+          echo "upstream=$(sed -n 's/^ *versionName = "\(.*\)-release"$/\1/p' app/build.gradle.kts)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Unit tests
+        run: ./gradlew :app:testDebugUnitTest --console=plain
+
+      - name: Build signed APK
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          ORG_GRADLE_PROJECT_RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          ORG_GRADLE_PROJECT_RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          ORG_GRADLE_PROJECT_RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+          NUMBER: ${{ steps.release.outputs.number }}
+        run: |
+          echo "$RELEASE_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          ./gradlew :app:assembleRelease --console=plain \
+            -Pqolissen.build="$NUMBER" \
+            -PRELEASE_STORE_FILE="$RUNNER_TEMP/release.jks"
+          rm "$RUNNER_TEMP/release.jks"
+          apk="$RUNNER_TEMP/QoLissen-$NUMBER.apk"
+          cp app/build/outputs/apk/release/app-release.apk "$apk"
+          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify "$apk"
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ steps.release.outputs.number }}
+          PREVIOUS: ${{ steps.release.outputs.previous }}
+          UPSTREAM: ${{ steps.release.outputs.upstream }}
+        run: |
+          {
+            echo "Based on Lissen $UPSTREAM."
+            echo
+            if [ -n "$PREVIOUS" ]; then
+              git log --first-parent --format='- %s' "$PREVIOUS..HEAD"
+            else
+              # first release: the fork has no upstream tags, take the base one from upstream
+              base="$UPSTREAM-release"
+              git fetch -q https://github.com/GrakovNe/lissen-android.git "refs/tags/$base:refs/tags/$base"
+              git log --first-parent --format='- %s' "$base..HEAD"
+            fi
+          } > "$RUNNER_TEMP/notes.md"
+          gh release create "v$NUMBER" "$RUNNER_TEMP/QoLissen-$NUMBER.apk" \
+            --target "$GITHUB_SHA" \
+            --title "QoLissen $NUMBER" \
+            --notes-file "$RUNNER_TEMP/notes.md"
