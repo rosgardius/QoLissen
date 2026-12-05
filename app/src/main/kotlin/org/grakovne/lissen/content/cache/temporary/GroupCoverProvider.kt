@@ -1,5 +1,6 @@
 package org.grakovne.lissen.content.cache.temporary
 
+import io.github.rosgardius.qolissen.covers.CoverCache
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -36,8 +37,8 @@ class GroupCoverProvider
       val lock = locks.computeIfAbsent(key) { Mutex() }
 
       return lock.withLock {
-        when (val cover = fetchCached(key)) {
-          null -> cache(key, coverItemIds).also { Timber.d("Composing group cover $groupId") }
+        when (val cover = fetchCached(groupId, coverItemIds)) {
+          null -> cache(groupId, coverItemIds).also { Timber.d("Composing group cover $groupId") }
           else -> OperationResult.Success(cover).also { Timber.d("Fetched cached group cover $groupId") }
         }
       }
@@ -46,16 +47,23 @@ class GroupCoverProvider
     fun clearCache() =
       properties
         .provideGroupCoverCacheFolder()
+        .also(CoverCache::forget)
         .deleteRecursively()
         .also { Timber.d("Clear group cover short-term cache") }
 
-    private suspend fun fetchCached(key: String): File? =
+    private suspend fun fetchCached(
+      groupId: String,
+      coverItemIds: List<String>,
+    ): File? =
       withContext(Dispatchers.IO) {
-        properties.provideGroupCoverPath(key).takeIf { it.exists() }
+        CoverCache
+          .groupCoverFile(properties.provideGroupCoverCacheFolder(), groupId, coverItemIds)
+          .takeIf { it.exists() }
+          ?.also { CoverCache.touch(it) }
       }
 
     private suspend fun cache(
-      key: String,
+      groupId: String,
       coverItemIds: List<String>,
     ): OperationResult<File> {
       val covers =
@@ -74,20 +82,22 @@ class GroupCoverProvider
       val composed = composer.compose(covers) ?: return OperationResult.Error(OperationError.InternalError)
 
       return withContext(Dispatchers.IO) {
-        val dest = properties.provideGroupCoverPath(key)
-        dest.parentFile?.mkdirs()
+        val folder = properties.provideGroupCoverCacheFolder()
 
         when {
           covers.size == coverItemIds.size -> {
-            composed.writeToFile(dest)
+            val dest = CoverCache.groupCoverFile(folder, groupId, coverItemIds)
+            CoverCache.writeAtomically(dest) { composed.writeToFile(it) }
+            CoverCache.deleteReplacedGroupCovers(dest, groupId)
+            CoverCache.added(dest, CoverCache.GROUP_COVERS_LIMIT_BYTES)
             OperationResult.Success(dest)
           }
 
           else -> {
-            Timber.w("Composed partial group cover for $key (${covers.size}/${coverItemIds.size}), skipping persistent cache")
-            val temp = File.createTempFile("group_cover_", null, dest.parentFile)
-            composed.writeToFile(temp)
-            OperationResult.Success(temp)
+            Timber.w("Composed partial group cover for $groupId (${covers.size}/${coverItemIds.size}), skipping persistent cache")
+            val partial = CoverCache.partialGroupCoverFile(folder, groupId, coverItemIds)
+            CoverCache.writeAtomically(partial) { composed.writeToFile(it) }
+            OperationResult.Success(partial)
           }
         }
       }

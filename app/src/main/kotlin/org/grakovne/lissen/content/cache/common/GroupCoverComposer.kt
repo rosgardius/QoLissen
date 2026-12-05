@@ -1,6 +1,5 @@
 package org.grakovne.lissen.content.cache.common
 
-import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.BitmapShader
 import android.graphics.Canvas
@@ -9,6 +8,7 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Shader
 import androidx.core.graphics.createBitmap
+import io.github.rosgardius.qolissen.covers.CoverImages
 import okio.Buffer
 import java.io.File
 import javax.inject.Inject
@@ -28,7 +28,8 @@ class GroupCoverComposer
         return null
       }
 
-      val cardSize = bitmaps.maxOf { maxOf(it.width, it.height) }.toFloat()
+      val maxCardSize = CoverImages.GROUP_COVER_SIZE / (1 + STEP_RATIO * (bitmaps.size - 1))
+      val cardSize = minOf(bitmaps.maxOf { maxOf(it.width, it.height) }.toFloat(), maxCardSize)
       val step = cardSize * STEP_RATIO
       val corner = cardSize * CORNER_RATIO
       val canvasSize = (cardSize + step * (bitmaps.size - 1)).roundToInt()
@@ -59,7 +60,7 @@ class GroupCoverComposer
       bitmaps.forEach { it.recycle() }
 
       return Buffer().also { buffer ->
-        result.compress(Bitmap.CompressFormat.PNG, 100, buffer.outputStream())
+        CoverImages.encodeGroupCover(result, buffer.outputStream())
         result.recycle()
       }
     }

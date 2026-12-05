@@ -2,6 +2,8 @@ package org.grakovne.lissen.content.cache.temporary
 
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
+import io.github.rosgardius.qolissen.covers.CoverCache
+import io.github.rosgardius.qolissen.covers.CoverImages
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -9,9 +11,9 @@ import kotlinx.coroutines.withContext
 import org.grakovne.lissen.channel.common.MediaChannel
 import org.grakovne.lissen.channel.common.OperationError
 import org.grakovne.lissen.channel.common.OperationResult
-import org.grakovne.lissen.content.cache.common.withBlur
 import timber.log.Timber
 import java.io.File
+import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -28,7 +30,7 @@ class CachedCoverProvider
     suspend fun provideCover(
       channel: MediaChannel,
       itemId: String,
-    ): OperationResult<File> = provide(itemId) { channel.fetchBookCover(itemId) }
+    ): OperationResult<File> = provide(itemId) { channel.fetchBookCover(itemId, CoverImages.COVER_SIZE) }
 
     suspend fun provideAuthorCover(
       channel: MediaChannel,
@@ -51,12 +53,13 @@ class CachedCoverProvider
     fun clearCache() =
       properties
         .provideCoverCacheFolder()
+        .also(CoverCache::forget)
         .deleteRecursively()
         .also { Timber.d("Clear cover short-term cache") }
 
     private suspend fun fetchCachedCover(itemId: String): File? =
       withContext(Dispatchers.IO) {
-        properties.provideCoverPath(itemId).takeIf { it.exists() }
+        properties.provideCoverPath(itemId).takeIf { it.exists() }?.also { CoverCache.touch(it) }
       }
 
     private suspend fun cacheCover(
@@ -69,12 +72,15 @@ class CachedCoverProvider
         fetch()
           .fold(
             onSuccess = { source ->
-              val blurred = source.withBlur(context)
-              dest.parentFile?.mkdirs()
-              blurred.copyTo(dest, overwrite = true)
-              if (blurred != source) blurred.delete()
-              source.delete()
-              OperationResult.Success(dest)
+              try {
+                CoverImages.prepare(source, dest, context)
+                CoverCache.added(dest, CoverCache.COVERS_LIMIT_BYTES)
+                OperationResult.Success(dest)
+              } catch (ex: IOException) {
+                OperationResult.Error(OperationError.InternalError, ex.message)
+              } finally {
+                source.delete()
+              }
             },
             onFailure = { OperationResult.Error(OperationError.InternalError, it.message) },
           )

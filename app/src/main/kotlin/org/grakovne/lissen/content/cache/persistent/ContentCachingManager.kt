@@ -2,6 +2,7 @@ package org.grakovne.lissen.content.cache.persistent
 
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
+import io.github.rosgardius.qolissen.covers.CoverImages
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.withContext
@@ -9,7 +10,6 @@ import okhttp3.Request
 import org.grakovne.lissen.channel.common.MediaChannel
 import org.grakovne.lissen.common.copyTo
 import org.grakovne.lissen.content.cache.common.findRelatedFiles
-import org.grakovne.lissen.content.cache.common.withBlur
 import org.grakovne.lissen.content.cache.persistent.api.CachedBookRepository
 import org.grakovne.lissen.content.cache.persistent.api.CachedLibraryRepository
 import org.grakovne.lissen.domain.BookFile
@@ -237,13 +237,11 @@ class ContentCachingManager
 
       return withContext(Dispatchers.IO) {
         channel
-          .fetchBookCover(book.id)
+          .fetchBookCover(book.id, CoverImages.COVER_SIZE)
           .fold(
             onSuccess = { cover ->
               try {
-                val blurred = cover.withBlur(context)
-                blurred.copyTo(file, overwrite = true)
-                if (blurred != cover) blurred.delete()
+                CoverImages.prepare(cover, file, context)
                 cover.delete()
               } catch (ex: Exception) {
                 Timber.e("Unable to cache cover for ${book.id} due to: ${ex.message}")
@@ -269,10 +267,7 @@ class ContentCachingManager
               onSuccess = { image ->
                 try {
                   val dest = properties.provideAuthorImagePath(author.name)
-                  dest.parentFile?.mkdirs()
-                  val blurred = image.withBlur(context)
-                  blurred.copyTo(dest, overwrite = true)
-                  if (blurred != image) blurred.delete()
+                  CoverImages.prepare(image, dest, context)
                   image.delete()
                 } catch (ex: Exception) {
                   Timber.e("Unable to cache author image for ${author.name} due to: ${ex.message}")
