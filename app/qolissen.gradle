@@ -5,6 +5,8 @@ def qolissenBuild = (project.findProperty('qolissen.build') ?: '0').toString().t
 def upstreamVersion = android.defaultConfig.versionName.replace('-release', '')
 // The release manifest the updater reads; a local build may point it at a test server.
 def updateUrl = (project.findProperty('qolissen.updateUrl') ?: 'https://github.com/rosgardius/QoLissen/releases/latest/download/qolissen.json').toString()
+// Fewer test JVMs on a machine short of memory (set in ~/.gradle/gradle.properties); CI keeps the upstream number.
+def testForks = project.findProperty('qolissen.testForks')?.toString()?.toInteger()
 
 android {
   defaultConfig {
@@ -24,6 +26,11 @@ android {
   // a build type manifest is merged over main, so every build type points at the same file.
   ['debug', 'release', 'minified'].each { buildType ->
     sourceSets.maybeCreate(buildType).manifest.srcFile 'src/qolissen/AndroidManifest.xml'
+  }
+
+  // runs after the upstream unitTests.all block, so it wins
+  if (testForks != null) {
+    testOptions.unitTests.all { it.maxParallelForks = testForks }
   }
 }
 
