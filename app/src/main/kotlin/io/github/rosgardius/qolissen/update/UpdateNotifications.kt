@@ -25,7 +25,12 @@ class UpdateNotifications
   ) {
     private val manager = context.getSystemService(NotificationManager::class.java)
 
+    @Volatile
+    private var channelsReady = false
+
     fun ensureChannels() {
+      if (channelsReady) return
+
       manager.createNotificationChannel(
         NotificationChannel(
           CHANNEL_AVAILABLE,
@@ -33,13 +38,23 @@ class UpdateNotifications
           NotificationManager.IMPORTANCE_DEFAULT,
         ).apply { description = context.getString(R.string.qol_updates_channel_available_description) },
       )
+      // default importance without sound: Android hides low importance notifications from the lock screen, and an app
+      // cannot raise the importance of a channel it created, so the low one is replaced
       manager.createNotificationChannel(
         NotificationChannel(
           CHANNEL_PROGRESS,
           context.getString(R.string.qol_updates_channel_progress),
-          NotificationManager.IMPORTANCE_LOW,
-        ).apply { description = context.getString(R.string.qol_updates_channel_progress_description) },
+          NotificationManager.IMPORTANCE_DEFAULT,
+        ).apply {
+          description = context.getString(R.string.qol_updates_channel_progress_description)
+          setSound(null, null)
+          enableVibration(false)
+          setShowBadge(false)
+        },
       )
+      // Android refuses to delete a channel a foreground service is posting to; it stays then
+      runCatching { manager.deleteNotificationChannel(OLD_CHANNEL_PROGRESS) }
+      channelsReady = true
     }
 
     fun showAvailable(release: UpdateRelease) =
@@ -101,6 +116,8 @@ class UpdateNotifications
           .setContentIntent(openUpdates())
           .setOnlyAlertOnce(true)
           .setSilent(true)
+          .setShowWhen(false)
+          .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
           .setCategory(NotificationCompat.CATEGORY_PROGRESS)
 
       when (status) {
@@ -155,6 +172,7 @@ class UpdateNotifications
         .Builder(context, channel)
         .setSmallIcon(R.drawable.qolissen_ic_update)
         .setContentIntent(openUpdates())
+        .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
         .setAutoCancel(true)
 
     @SuppressLint("MissingPermission")
@@ -198,7 +216,8 @@ class UpdateNotifications
       private const val ID_FAILED = 0x51_0003
 
       private const val CHANNEL_AVAILABLE = "qolissen_updates_available"
-      private const val CHANNEL_PROGRESS = "qolissen_updates_progress"
+      private const val CHANNEL_PROGRESS = "qolissen_updates_downloads"
+      private const val OLD_CHANNEL_PROGRESS = "qolissen_updates_progress"
     }
   }
 

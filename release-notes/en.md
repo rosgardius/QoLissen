@@ -8,3 +8,4 @@
 - Downloads survive a lost network or server: they wait, say why in the notification and continue from where they stopped instead of starting the book over. If there is no connection for 6 hours, the download stops and a notification tells when the server answers again
 - Downloaded chapters can be played offline right away, without waiting for the whole book, also in a book already open in the "Downloaded only" mode; a book that failed or was stopped keeps the chapters it got
 - The download notification shows which book of the queue is downloading, how much of the queue is done in megabytes and the speed; a download that would not fit into the storage stops before it starts. The notification is shown on the lock screen
+- The update download notification is shown on the lock screen
