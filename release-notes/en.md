@@ -6,3 +6,4 @@
 - The update download shows its progress in steps of 1 % every half second instead of 5 %
 - Downloads wait in one queue and go one book at a time; a queue left when the app was closed continues the next time it is opened
 - Downloads survive a lost network or server: they wait, say why in the notification and continue from where they stopped instead of starting the book over. If there is no connection for 6 hours, the download stops and a notification tells when the server answers again
+- Downloaded chapters can be played offline right away, without waiting for the whole book, also in a book already open in the "Downloaded only" mode; a book that failed or was stopped keeps the chapters it got

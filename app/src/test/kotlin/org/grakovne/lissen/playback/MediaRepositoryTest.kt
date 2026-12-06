@@ -32,6 +32,7 @@ import org.grakovne.lissen.playback.service.DefaultTimerActivator
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Nested
@@ -643,6 +644,46 @@ class MediaRepositoryTest {
         repository.refreshTimer()
 
         assertEquals(PlaybackCommand.SetTimer(20.0, CurrentEpisodeTimerOption), eventBus.commands.first())
+      }
+  }
+
+  @Nested
+  inner class CachedChapterAvailability {
+    private fun cachedBook(localProvided: Boolean = true) =
+      podcast(progress = progress(5.0)).let { book ->
+        book.copy(localProvided = localProvided, chapters = book.chapters.map { it.copy(available = it.id != "c2") })
+      }
+
+    @Test
+    fun `a chapter downloaded while a cached book plays can be entered`() =
+      runTest {
+        playing(cachedBook())
+
+        repository.setChapter(2)
+        assertEquals(listOf("seekTo(1, 0)"), player.calls)
+        player.calls.clear()
+
+        repository.updateChapterAvailability("podcast", setOf("c0", "c1", "c2"))
+        repository.setChapter(2)
+
+        assertEquals(listOf("seekTo(2, 0)"), player.calls)
+      }
+
+    @Test
+    fun `a book from the server and another book are left alone`() =
+      runTest {
+        val remote = cachedBook(localProvided = false)
+        playing(remote)
+
+        repository.updateChapterAvailability("podcast", setOf("c0", "c1", "c2"))
+        assertSame(remote, repository.playingBook.value)
+
+        val cached = cachedBook()
+        playing(cached)
+
+        repository.updateChapterAvailability("other", setOf("c0", "c1", "c2"))
+        repository.updateChapterAvailability("podcast", setOf("c0", "c1"))
+        assertSame(cached, repository.playingBook.value)
       }
   }
 }

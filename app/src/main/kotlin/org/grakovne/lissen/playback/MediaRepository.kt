@@ -3,6 +3,7 @@ package org.grakovne.lissen.playback
 import androidx.annotation.VisibleForTesting
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.util.UnstableApi
+import io.github.rosgardius.qolissen.downloads.PlayingChapterAvailability
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -442,6 +443,15 @@ class MediaRepository
       playWhenReady = false
       _isPlaybackReady.value = false
       queueRebuildInFlight = false
+    }
+
+    // QoLissen: a book played from the cache gets the chapters downloaded while it plays (PlayingChapterAvailability)
+    fun updateChapterAvailability(
+      bookId: String,
+      cachedChapterIds: Set<String>,
+    ) {
+      val book = _playingBook.value?.takeIf { it.id == bookId && it.localProvided } ?: return
+      PlayingChapterAvailability.withCachedChapters(book, cachedChapterIds)?.let { _playingBook.value = it }
     }
 
     fun registerPlayingBook(book: DetailedItem) {

@@ -7,6 +7,7 @@ import io.github.rosgardius.qolissen.downloads.DownloadPause
 import io.github.rosgardius.qolissen.downloads.DownloadQueue
 import io.github.rosgardius.qolissen.downloads.DownloadRun
 import io.github.rosgardius.qolissen.downloads.DownloadStopped
+import io.github.rosgardius.qolissen.downloads.ReadyChapters
 import io.github.rosgardius.qolissen.downloads.ResumableDownload
 import io.github.rosgardius.qolissen.downloads.StopReason
 import kotlinx.coroutines.Dispatchers
@@ -78,12 +79,23 @@ class ContentCachingManager
 
       emit(CacheState(CacheStatus.Caching))
 
+      // QoLissen: a chapter is recorded as soon as its files are on disk, so it plays offline before the book is done
+      val readyChapters = ReadyChapters(cachingChapters, mediaItem.files)
+      var recorded = false
+
       // QoLissen: files already fetched stay on disk; a lost network or server is retried by the service
       try {
         cacheBookMedia(
           mediaItem.id,
           requestedFiles,
           channel,
+          onFileDone = { file ->
+            val ready = readyChapters.fileDone(file.id)
+            if (ready.isNotEmpty()) {
+              recordReadyChapters(mediaItem, ready, channel, first = !recorded)
+              recorded = true
+            }
+          },
         ) { withContext(context) { emit(CacheState(CacheStatus.Caching, it)) } }
       } catch (stopped: DownloadStopped) {
         if (stopped.reason != StopReason.BOOK_FAILED) throw stopped
@@ -93,7 +105,7 @@ class ContentCachingManager
         return@flow
       }
 
-      cacheBookCover(mediaItem, channel)
+      if (!recorded) cacheBookCover(mediaItem, channel)
       cacheAuthorImages(mediaItem, channel)
       // the library list is retried with the next book
       cacheLibraries(channel)
@@ -168,6 +180,7 @@ class ContentCachingManager
       bookId: String,
       files: List<BookFile>,
       channel: MediaChannel,
+      onFileDone: suspend (BookFile) -> Unit,
       onProgress: suspend (Double) -> Unit,
     ) {
       val client =
@@ -193,7 +206,26 @@ class ContentCachingManager
             onProgress(fetchedFileSize / totalFileSize.toDouble())
           }
         }
+
+        onFileDone(file)
       }
+    }
+
+    /**
+     * QoLissen: records [chapters] as available while the book goes on downloading. The cover comes with the first
+     * of them, so the book shows up offline with it. The server's progress is written only for a book without local
+     * progress: it was fetched when the attempt began and would turn back the position of a book being listened to.
+     */
+    private suspend fun recordReadyChapters(
+      book: DetailedItem,
+      chapters: List<PlayingChapter>,
+      channel: MediaChannel,
+      first: Boolean,
+    ) {
+      if (first) cacheBookCover(book, channel)
+
+      val keepServerProgress = first && bookRepository.fetchMediaProgress(book.id) == null
+      bookRepository.cacheBook(if (keepServerProgress) book else book.copy(progress = null), chapters, emptyList())
     }
 
     private suspend fun cacheBookCover(
