@@ -11,8 +11,10 @@ import androidx.lifecycle.lifecycleScope
 import dagger.hilt.android.AndroidEntryPoint
 import io.github.rosgardius.qolissen.downloads.DownloadLocks
 import io.github.rosgardius.qolissen.downloads.DownloadNotices
+import io.github.rosgardius.qolissen.downloads.DownloadParallelism
 import io.github.rosgardius.qolissen.downloads.DownloadPause
 import io.github.rosgardius.qolissen.downloads.DownloadPlanner
+import io.github.rosgardius.qolissen.downloads.DownloadPriority
 import io.github.rosgardius.qolissen.downloads.DownloadProgress
 import io.github.rosgardius.qolissen.downloads.DownloadQueue
 import io.github.rosgardius.qolissen.downloads.DownloadResumeJobs
@@ -83,6 +85,9 @@ class ContentCachingService : LifecycleService() {
   @Inject
   lateinit var planner: DownloadPlanner
 
+  @Inject
+  lateinit var parallelism: DownloadParallelism
+
   @Volatile
   private var stopping = false
 
@@ -103,6 +108,8 @@ class ContentCachingService : LifecycleService() {
     lifecycleScope.launch {
       while (isActive) {
         tracker.tick()
+        // QoLissen: how many files go at once follows the total speed
+        parallelism.tick(tracker.receivedBytes, downloadPause.reason.value != null)
         delay(TICK_MS)
       }
     }
@@ -125,7 +132,10 @@ class ContentCachingService : LifecycleService() {
     val action = intent?.action ?: RESUME_QUEUE_ACTION
 
     // QoLissen: a run starts anew when nothing runs
-    if (registry.inProgress().not()) tracker.reset()
+    if (registry.inProgress().not()) {
+      tracker.reset()
+      parallelism.reset()
+    }
 
     stopping = false
     resumeJobs.cancel()
@@ -233,7 +243,7 @@ class ContentCachingService : LifecycleService() {
     }
 
     val job =
-      lifecycleScope.launch(start = CoroutineStart.LAZY) {
+      lifecycleScope.launch(DownloadPriority(task.auto), start = CoroutineStart.LAZY) {
         when (task.auto) {
           true -> autoLock.withLock { fetchAndCache(task) }
           false -> sequentialLock.withLock { fetchAndCache(task) }

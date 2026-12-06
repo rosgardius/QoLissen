@@ -70,6 +70,10 @@ class DownloadTracker internal constructor(
 
   private val _progress = MutableStateFlow<DownloadProgress?>(null)
 
+  /** Every byte received since the process started, automatic downloads included. */
+  val receivedBytes: Long
+    get() = received.get()
+
   /** Null when no download runs or waits. */
   val progress: StateFlow<DownloadProgress?> = _progress.asStateFlow()
 

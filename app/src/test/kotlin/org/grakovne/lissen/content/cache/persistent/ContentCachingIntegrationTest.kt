@@ -5,6 +5,7 @@ import android.net.Uri
 import com.squareup.moshi.Moshi
 import io.github.rosgardius.qolissen.downloads.DownloadPause
 import io.github.rosgardius.qolissen.downloads.DownloadRun
+import io.github.rosgardius.qolissen.downloads.DownloadSlots
 import io.github.rosgardius.qolissen.downloads.DownloadStopped
 import io.github.rosgardius.qolissen.downloads.DownloadTracker
 import io.github.rosgardius.qolissen.downloads.StopReason
@@ -19,9 +20,11 @@ import io.mockk.mockkStatic
 import io.mockk.unmockkAll
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
+import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import mockwebserver3.QueueDispatcher
+import mockwebserver3.RecordedRequest
 import okhttp3.OkHttpClient
 import org.grakovne.lissen.channel.audiobookshelf.AudiobookshelfHostProvider
 import org.grakovne.lissen.channel.audiobookshelf.Host
@@ -77,6 +80,8 @@ import org.junit.jupiter.api.io.TempDir
 import retrofit2.Retrofit
 import retrofit2.converter.moshi.MoshiConverterFactory
 import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlin.random.Random
 
 class ContentCachingIntegrationTest {
@@ -104,6 +109,9 @@ class ContentCachingIntegrationTest {
   private lateinit var manager: ContentCachingManager
   private val downloadRun = DownloadRun()
   private val tracker = DownloadTracker { 0L }
+
+  // one file at a time: the queued responses follow the order of the requests
+  private val slots = DownloadSlots(1)
 
   private val chapters =
     listOf(
@@ -222,6 +230,7 @@ class ContentCachingIntegrationTest {
         downloadRun = downloadRun,
         downloadPause = DownloadPause({ true }, { 0L }, { 0L }, Random(0)),
         tracker = tracker,
+        slots = slots,
       )
   }
 
@@ -457,6 +466,34 @@ class ContentCachingIntegrationTest {
 
       assertEquals(16L, tracker.progress.value?.doneBytes)
       assertEquals(16L, tracker.progress.value?.totalBytes)
+    }
+
+  @Test
+  fun `files of a book go in parallel and each chapter is recorded when its file is done`() =
+    runBlocking {
+      slots.limit = 2
+      coEvery { bookRepository.fetchBook("book") } returns null
+      val secondRequested = CountDownLatch(1)
+
+      // the first file is served only once the second was asked for
+      server.dispatcher =
+        object : Dispatcher() {
+          override fun dispatch(request: RecordedRequest): MockResponse =
+            when (request.url.encodedPath) {
+              "/api/items/book/file/f0" -> if (secondRequested.await(5, TimeUnit.SECONDS)) audio("bytes-f0") else notFound()
+              "/api/items/book/file/f1" -> audio("bytes-f1").also { secondRequested.countDown() }
+              "/api/libraries" -> libraries()
+              else -> notFound()
+            }
+        }
+
+      val states = manager.cacheMediaItem(book, AllItemsDownloadOption, channel, 0.0).toList()
+
+      assertEquals(CacheState(CacheStatus.Completed), states.last())
+      assertEquals("bytes-f0", properties.provideMediaCachePatch("book", "f0").readText())
+      assertEquals("bytes-f1", properties.provideMediaCachePatch("book", "f1").readText())
+      coVerify { bookRepository.cacheBook(book, listOf(chapters[0]), emptyList()) }
+      coVerify { bookRepository.cacheBook(book, listOf(chapters[1]), emptyList()) }
     }
 
   @Test

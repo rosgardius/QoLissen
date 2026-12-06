@@ -6,13 +6,18 @@ import io.github.rosgardius.qolissen.covers.CoverImages
 import io.github.rosgardius.qolissen.downloads.DownloadPause
 import io.github.rosgardius.qolissen.downloads.DownloadQueue
 import io.github.rosgardius.qolissen.downloads.DownloadRun
+import io.github.rosgardius.qolissen.downloads.DownloadSlots
 import io.github.rosgardius.qolissen.downloads.DownloadStopped
 import io.github.rosgardius.qolissen.downloads.DownloadTracker
 import io.github.rosgardius.qolissen.downloads.ReadyChapters
 import io.github.rosgardius.qolissen.downloads.ResumableDownload
 import io.github.rosgardius.qolissen.downloads.StopReason
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.grakovne.lissen.channel.common.MediaChannel
 import org.grakovne.lissen.content.cache.common.findRelatedFiles
@@ -43,6 +48,7 @@ class ContentCachingManager
     private val downloadRun: DownloadRun,
     private val downloadPause: DownloadPause,
     private val tracker: DownloadTracker,
+    private val slots: DownloadSlots,
   ) {
     fun cacheMediaItem(
       mediaItem: DetailedItem,
@@ -251,20 +257,33 @@ class ContentCachingManager
       var fetchedFileSize = 0L
       var lastReportedSize = 0L
 
-      files.forEach { file ->
-        val uri = channel.provideFileUri(bookId, file.id)
-        val dest = properties.provideMediaCachePatch(bookId, file.id)
+      // QoLissen: files go in parallel, taking free slots in the order of the chapters; the first failure stops the rest
+      val progressLock = Mutex()
+      val doneLock = Mutex()
 
-        download.fetch(uri.toString(), dest, file.size) { bytes ->
-          fetchedFileSize += bytes
+      coroutineScope {
+        files.forEach { file ->
+          launch {
+            val uri = channel.provideFileUri(bookId, file.id)
+            val dest = properties.provideMediaCachePatch(bookId, file.id)
 
-          if (totalFileSize > 0 && fetchedFileSize - lastReportedSize >= reportingSizeThreshold) {
-            lastReportedSize = fetchedFileSize
-            onProgress(fetchedFileSize / totalFileSize.toDouble())
+            slots.withSlot {
+              download.fetch(uri.toString(), dest, file.size) { bytes ->
+                progressLock.withLock {
+                  fetchedFileSize += bytes
+
+                  if (totalFileSize > 0 && fetchedFileSize - lastReportedSize >= reportingSizeThreshold) {
+                    lastReportedSize = fetchedFileSize
+                    onProgress(fetchedFileSize / totalFileSize.toDouble())
+                  }
+                }
+              }
+
+              // within the slot: one file at a time behaves exactly as a sequential download
+              doneLock.withLock { onFileDone(file) }
+            }
           }
         }
-
-        onFileDone(file)
       }
     }
 
@@ -279,6 +298,7 @@ class ContentCachingManager
       channel: MediaChannel,
       first: Boolean,
     ) {
+      Timber.d("Chapters ready in ${book.id}: ${chapters.joinToString { it.id }}")
       if (first) cacheBookCover(book, channel)
 
       val keepServerProgress = first && bookRepository.fetchMediaProgress(book.id) == null
