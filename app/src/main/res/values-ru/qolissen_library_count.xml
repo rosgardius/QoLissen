@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <plurals name="qol_count_books">
+    <item quantity="one">%d книга</item>
+    <item quantity="few">%d книги</item>
+    <item quantity="many">%d книг</item>
+    <item quantity="other">%d книги</item>
+  </plurals>
+  <plurals name="qol_count_podcasts">
+    <item quantity="one">%d подкаст</item>
+    <item quantity="few">%d подкаста</item>
+    <item quantity="many">%d подкастов</item>
+    <item quantity="other">%d подкаста</item>
+  </plurals>
+  <plurals name="qol_count_series">
+    <item quantity="one">%d серия</item>
+    <item quantity="few">%d серии</item>
+    <item quantity="many">%d серий</item>
+    <item quantity="other">%d серии</item>
+  </plurals>
+  <plurals name="qol_count_outside_series">
+    <item quantity="one">%d книга вне серий</item>
+    <item quantity="few">%d книги вне серий</item>
+    <item quantity="many">%d книг вне серий</item>
+    <item quantity="other">%d книги вне серий</item>
+  </plurals>
+  <plurals name="qol_count_authors">
+    <item quantity="one">%d автор</item>
+    <item quantity="few">%d автора</item>
+    <item quantity="many">%d авторов</item>
+    <item quantity="other">%d автора</item>
+  </plurals>
+  <plurals name="qol_count_genres">
+    <item quantity="one">%d жанр</item>
+    <item quantity="few">%d жанра</item>
+    <item quantity="many">%d жанров</item>
+    <item quantity="other">%d жанра</item>
+  </plurals>
+  <plurals name="qol_count_narrators">
+    <item quantity="one">%d чтец</item>
+    <item quantity="few">%d чтеца</item>
+    <item quantity="many">%d чтецов</item>
+    <item quantity="other">%d чтеца</item>
+  </plurals>
+  <plurals name="qol_count_playlists">
+    <item quantity="one">%d плейлист</item>
+    <item quantity="few">%d плейлиста</item>
+    <item quantity="many">%d плейлистов</item>
+    <item quantity="other">%d плейлиста</item>
+  </plurals>
+  <string name="qol_count_downloaded_only">только скачанные</string>
+  <string name="qol_count_finished_hidden">прослушанные скрыты</string>
+</resources>

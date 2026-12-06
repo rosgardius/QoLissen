@@ -56,6 +56,9 @@ class LibraryViewModel
     private val _totalCount = MutableStateFlow(0)
     val totalCount: StateFlow<Int> = _totalCount.asStateFlow()
 
+    private val _libraryCount = MutableStateFlow(0) // QoLissen: library count caption
+    val libraryCount: StateFlow<Int> = _libraryCount.asStateFlow()
+
     private val _groups = MutableStateFlow(LibraryGroupsState())
     val groups: StateFlow<LibraryGroupsState> = _groups.asStateFlow()
 
@@ -101,7 +104,11 @@ class LibraryViewModel
       Pager(
         config = pageConfig,
         pagingSourceFactory = {
-          val source = LibraryDefaultPagingSource(preferences, mediaChannel) { _totalCount.value = it }
+          val source =
+            LibraryDefaultPagingSource(preferences, mediaChannel) {
+              _totalCount.value = it
+              _libraryCount.value = it
+            }
           source
         },
       ).flow.cachedIn(viewModelScope)

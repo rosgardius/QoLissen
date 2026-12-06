@@ -67,6 +67,7 @@ import androidx.paging.LoadState
 import androidx.paging.compose.collectAsLazyPagingItems
 import coil3.ImageLoader
 import io.github.rosgardius.qolissen.groups.rememberGroupOpener
+import io.github.rosgardius.qolissen.librarycount.LibraryCountCaption
 import io.github.rosgardius.qolissen.ui.Scaffold
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
@@ -509,6 +510,12 @@ fun LibraryScreen(
                   }
                 }
               }
+
+              LibraryCountCaption(
+                count = libraryViewModel.libraryCount,
+                grouping = libraryGrouping,
+                visible = !searchRequested && !isPlaceholderRequired && library.itemCount > 0,
+              )
 
               Spacer(modifier = Modifier.height(6.dp))
             }

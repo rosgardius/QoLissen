@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <plurals name="qol_count_books">
+    <item quantity="one">%d book</item>
+    <item quantity="other">%d books</item>
+  </plurals>
+  <plurals name="qol_count_podcasts">
+    <item quantity="one">%d podcast</item>
+    <item quantity="other">%d podcasts</item>
+  </plurals>
+  <plurals name="qol_count_series">
+    <item quantity="one">%d series</item>
+    <item quantity="other">%d series</item>
+  </plurals>
+  <plurals name="qol_count_outside_series">
+    <item quantity="one">%d book outside a series</item>
+    <item quantity="other">%d books outside a series</item>
+  </plurals>
+  <plurals name="qol_count_authors">
+    <item quantity="one">%d author</item>
+    <item quantity="other">%d authors</item>
+  </plurals>
+  <plurals name="qol_count_genres">
+    <item quantity="one">%d genre</item>
+    <item quantity="other">%d genres</item>
+  </plurals>
+  <plurals name="qol_count_narrators">
+    <item quantity="one">%d narrator</item>
+    <item quantity="other">%d narrators</item>
+  </plurals>
+  <plurals name="qol_count_playlists">
+    <item quantity="one">%d playlist</item>
+    <item quantity="other">%d playlists</item>
+  </plurals>
+  <string name="qol_count_downloaded_only">downloaded only</string>
+  <string name="qol_count_finished_hidden">finished hidden</string>
+</resources>
