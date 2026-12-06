@@ -3,7 +3,10 @@ package org.grakovne.lissen.content.cache.persistent
 import android.content.Context
 import android.net.Uri
 import com.squareup.moshi.Moshi
+import io.github.rosgardius.qolissen.downloads.DownloadPause
 import io.github.rosgardius.qolissen.downloads.DownloadRun
+import io.github.rosgardius.qolissen.downloads.DownloadStopped
+import io.github.rosgardius.qolissen.downloads.StopReason
 import io.mockk.Runs
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -66,10 +69,12 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.io.TempDir
 import retrofit2.Retrofit
 import retrofit2.converter.moshi.MoshiConverterFactory
 import java.io.File
+import kotlin.random.Random
 
 class ContentCachingIntegrationTest {
   private val server = MockWebServer()
@@ -115,8 +120,8 @@ class ContentCachingIntegrationTest {
       abstract = null,
       files =
         listOf(
-          BookFile("f0", "f0.mp3", 10.0, 100, "audio/mpeg"),
-          BookFile("f1", "f1.mp3", 10.0, 100, "audio/mpeg"),
+          BookFile("f0", "f0.mp3", 10.0, 8, "audio/mpeg"),
+          BookFile("f1", "f1.mp3", 10.0, 8, "audio/mpeg"),
         ),
       chapters = chapters,
       progress = null,
@@ -211,6 +216,7 @@ class ContentCachingIntegrationTest {
         progress = ContentCachingProgress(),
         downloadQueue = mockk(relaxed = true),
         downloadRun = downloadRun,
+        downloadPause = DownloadPause({ true }, { 0L }, { 0L }, Random(0)),
       )
   }
 
@@ -236,7 +242,7 @@ class ContentCachingIntegrationTest {
 
       assertEquals("bytes-f0", properties.provideMediaCachePatch("book", "f0").readText())
       assertEquals("bytes-f1", properties.provideMediaCachePatch("book", "f1").readText())
-      assertTrue(properties.provideBookCache("book").walkTopDown().none { it.name.endsWith(".tmp") })
+      assertTrue(properties.provideBookCache("book").walkTopDown().none { it.name.endsWith(".part") || it.name.endsWith(".etag") })
 
       assertEquals("/api/items/book/file/f0", server.takeRequest().url.encodedPath)
       assertEquals("/api/items/book/file/f1", server.takeRequest().url.encodedPath)
@@ -336,7 +342,7 @@ class ContentCachingIntegrationTest {
       val alreadyThere = properties.provideMediaCachePatch("book", "f0")
       alreadyThere.parentFile?.mkdirs()
       alreadyThere.writeText("bytes-f0")
-      server.enqueue(MockResponse.Builder().code(500).build())
+      server.enqueue(MockResponse.Builder().code(404).build())
 
       val states = manager.cacheMediaItem(book, AllItemsDownloadOption, channel, 0.0).toList()
 
@@ -348,17 +354,60 @@ class ContentCachingIntegrationTest {
     }
 
   @Test
-  fun `reports an error and keeps no media when the download fails`() =
+  fun `a book that fails keeps the files it fetched and records nothing`() =
     runBlocking {
       coEvery { bookRepository.fetchBook("book") } returns null
-      server.enqueue(MockResponse.Builder().code(500).build())
+      server.enqueue(audio("bytes-f0"))
+      server.enqueue(notFound())
 
       val states = manager.cacheMediaItem(book, AllItemsDownloadOption, channel, 0.0).toList()
 
       assertEquals(CacheState(CacheStatus.Error), states.last())
-      assertFalse(properties.provideMediaCachePatch("book", "f0").exists())
-      assertTrue(properties.provideBookCache("book").walkTopDown().none { it.name.endsWith(".tmp") })
-      coVerify(exactly = 0) { bookRepository.cacheBook(any(), any(), emptyList()) }
+      assertEquals("bytes-f0", properties.provideMediaCachePatch("book", "f0").readText())
+      assertFalse(properties.provideMediaCachePatch("book", "f1").exists())
+      coVerify(exactly = 0) { bookRepository.cacheBook(any(), any(), any()) }
+    }
+
+  @Test
+  fun `an unreachable server stops the attempt for a retry, keeping the files fetched`() =
+    runBlocking {
+      coEvery { bookRepository.fetchBook("book") } returns null
+      server.enqueue(audio("bytes-f0"))
+      server.enqueue(MockResponse.Builder().code(503).build())
+
+      val stopped =
+        assertThrows<DownloadStopped> {
+          runBlocking { manager.cacheMediaItem(book, AllItemsDownloadOption, channel, 0.0).toList() }
+        }
+
+      assertEquals(StopReason.SERVER_UNREACHABLE, stopped.reason)
+      assertEquals("bytes-f0", properties.provideMediaCachePatch("book", "f0").readText())
+      coVerify(exactly = 0) { bookRepository.cacheBook(any(), any(), any()) }
+
+      server.enqueue(audio("bytes-f1"))
+      server.enqueue(notFound())
+      server.enqueue(libraries())
+
+      val states = manager.cacheMediaItem(book, AllItemsDownloadOption, channel, 0.0).toList()
+
+      assertEquals(CacheState(CacheStatus.Completed), states.last())
+      assertEquals(5, server.requestCount)
+    }
+
+  @Test
+  fun `a failed library list does not fail the book`() =
+    runBlocking {
+      coEvery { bookRepository.fetchBook("book") } returns null
+      server.enqueue(audio("bytes-f0"))
+      server.enqueue(audio("bytes-f1"))
+      server.enqueue(notFound())
+      server.enqueue(MockResponse.Builder().code(500).build())
+
+      val states = manager.cacheMediaItem(book, AllItemsDownloadOption, channel, 0.0).toList()
+
+      assertEquals(CacheState(CacheStatus.Completed), states.last())
+      coVerify { bookRepository.cacheBook(book, chapters, emptyList()) }
+      assertFalse(downloadRun.librariesCached)
     }
 
   @Test

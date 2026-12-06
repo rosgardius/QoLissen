@@ -9,14 +9,20 @@ import androidx.core.app.ServiceCompat
 import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.lifecycleScope
 import dagger.hilt.android.AndroidEntryPoint
+import io.github.rosgardius.qolissen.downloads.DownloadLocks
+import io.github.rosgardius.qolissen.downloads.DownloadNotices
+import io.github.rosgardius.qolissen.downloads.DownloadPause
 import io.github.rosgardius.qolissen.downloads.DownloadQueue
+import io.github.rosgardius.qolissen.downloads.DownloadResumeJobs
 import io.github.rosgardius.qolissen.downloads.DownloadRun
+import io.github.rosgardius.qolissen.downloads.DownloadStopped
+import io.github.rosgardius.qolissen.downloads.DownloadStops
 import io.github.rosgardius.qolissen.downloads.QueuedDownload
+import io.github.rosgardius.qolissen.downloads.StopReason
 import io.github.rosgardius.qolissen.downloads.toTask
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -54,6 +60,18 @@ class ContentCachingService : LifecycleService() {
   @Inject
   lateinit var downloadRun: DownloadRun
 
+  @Inject
+  lateinit var downloadPause: DownloadPause
+
+  @Inject
+  lateinit var downloadLocks: DownloadLocks
+
+  @Inject
+  lateinit var downloadNotices: DownloadNotices
+
+  @Inject
+  lateinit var resumeJobs: DownloadResumeJobs
+
   @Volatile
   private var stopping = false
 
@@ -65,21 +83,37 @@ class ContentCachingService : LifecycleService() {
   private val entryKeys = ConcurrentHashMap<String, String>()
   private val keptKeys = ConcurrentHashMap.newKeySet<String>()
 
+  override fun onCreate() {
+    super.onCreate()
+
+    // QoLissen: the notification tells why downloads wait, and shows the progress again when they go on
+    lifecycleScope.launch {
+      downloadPause.reason.collect { reason ->
+        when {
+          reason != null -> downloadNotices.paused(reason)
+          registry.inProgress() -> notificationService.updateCachingNotification(registry.notificationItems())
+        }
+      }
+    }
+  }
+
   override fun onStartCommand(
     intent: Intent?,
     flags: Int,
     startId: Int,
   ): Int {
-    val action = intent?.action ?: return START_NOT_STICKY
+    // QoLissen: a restart after the process was killed brings no intent, and may still start in the foreground
+    val action = intent?.action ?: RESUME_QUEUE_ACTION
 
     stopping = false
+    resumeJobs.cancel()
 
     when {
       startForegroundWithProgress().not() -> {
         rejectStart(intent)
       }
 
-      action == CACHE_ITEM_ACTION -> {
+      action == CACHE_ITEM_ACTION && intent != null -> {
         resumeQueue()
         cacheItem(intent)
       }
@@ -106,8 +140,8 @@ class ContentCachingService : LifecycleService() {
     }
   }
 
-  private fun rejectStart(intent: Intent) {
-    val task = intent.getSerializableExtraCompat<ContentCachingTask>(CACHING_TASK_EXTRA)
+  private fun rejectStart(intent: Intent?) {
+    val task = intent?.getSerializableExtraCompat<ContentCachingTask>(CACHING_TASK_EXTRA)
     abortCaching(rejectedItemId = task?.itemId)
   }
 
@@ -199,16 +233,40 @@ class ContentCachingService : LifecycleService() {
     job.start()
   }
 
+  // QoLissen: a lost network or server is waited out and the book tried again, from the bytes already on disk
   private suspend fun fetchAndCache(task: ContentCachingTask) {
+    val job = currentCoroutineContext().job
+
+    try {
+      val stop = downloadPause.retrying { downloadLocks.holding { attemptCaching(task) } }
+
+      when {
+        stop == null -> {
+          Unit
+        }
+
+        stop.transient || stop.stopsQueue -> {
+          stopKeepingQueue(stop)
+        }
+
+        else -> {
+          registry.markError()
+          cacheProgressBus.emit(task.itemId, CacheState(CacheStatus.Error))
+        }
+      }
+    } finally {
+      registry.settle(task.itemId, job)
+    }
+  }
+
+  private suspend fun attemptCaching(task: ContentCachingTask) {
     mediaProvider
       .fetchBook(task.itemId, task.libraryType)
       .foldAsync(
         onSuccess = { item -> cacheFetchedItem(item, task) },
         onFailure = {
-          Timber.e("Unable to fetch book ${task.itemId} for caching: ${it.code}")
-          registry.markError()
-          registry.settle(task.itemId, currentCoroutineContext().job)
-          cacheProgressBus.emit(task.itemId, CacheState(CacheStatus.Error))
+          val reason = DownloadStops.ofApi(it.code, downloadPause.hasNetwork())
+          throw DownloadStopped(reason, "Unable to fetch book ${task.itemId} for caching: ${it.code}")
         },
       )
   }
@@ -228,17 +286,17 @@ class ContentCachingService : LifecycleService() {
     executor
       .run(mediaProvider.provideChannelFor(item.libraryType))
       .catch { error ->
+        if (error is DownloadStopped) throw error
+
         Timber.e(error, "Caching failed for ${item.id}, emitting error state")
         emit(CacheState(CacheStatus.Error))
-      }.onCompletion {
-        registry.settle(item.id, currentCoroutineContext().job)
       }.collect { progress ->
         registry.updateStatus(item, progress)
         cacheProgressBus.emit(item.id, progress)
 
         Timber.d("Caching progress updated: $progress")
 
-        if (registry.inProgress()) {
+        if (registry.inProgress() && downloadPause.reason.value == null) {
           notificationService.updateCachingNotification(registry.notificationItems())
         }
       }
@@ -249,13 +307,42 @@ class ContentCachingService : LifecycleService() {
     fgsType: Int,
   ) {
     Timber.w("Time limit for the foreground service is exhausted, interrupting caching")
-    abortCaching()
+    stopKeepingQueue(null)
+  }
+
+  /**
+   * QoLissen: stops with the queue kept for the next start: Android's time limit ([reason] null), waiting that gave
+   * up, or a failure of the whole queue. After waiting for the server, a job tells when it answers again.
+   */
+  private fun stopKeepingQueue(reason: StopReason?) {
+    if (stopping) return
+
+    Timber.w("Stopping downloads, the queue stays: ${reason ?: "time limit"}")
+    stopping = true
+    keepScheduledEntries()
+    downloadRun.reset()
+    downloadPause.reset()
+
+    val interrupted = registry.drainAll()
+
+    stopForeground(STOP_FOREGROUND_REMOVE)
+    downloadNotices.stopped(reason)
+
+    if (reason?.transient == true) {
+      resumeJobs.schedule(attempt = if (reason == StopReason.NO_NETWORK) 0 else 1)
+    }
+
+    lifecycleScope.launch {
+      interrupted.forEach { cacheProgressBus.emit(it, CacheState(CacheStatus.Idle)) }
+      stopSelf()
+    }
   }
 
   override fun onDestroy() {
     stopping = true
     keepScheduledEntries()
     downloadRun.reset()
+    downloadPause.reset()
     val leftovers = registry.drainAll()
 
     if (leftovers.isNotEmpty()) {
@@ -275,6 +362,7 @@ class ContentCachingService : LifecycleService() {
 
   private fun finish(errored: Boolean = registry.hasErrors()) {
     downloadRun.reset()
+    downloadPause.reset()
 
     when (errored) {
       true -> {

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="qol_download_paused_title">Загрузка приостановлена</string>
+  <string name="qol_download_paused_no_network">Нет сети. Загрузка продолжится, когда появится интернет</string>
+  <string name="qol_download_paused_server">Сервер не отвечает. Загрузка продолжится, когда связь установится</string>
+  <string name="qol_download_paused_local_server">Сервер в локальной сети, к которой телефон не подключён</string>
+  <string name="qol_download_stopped_title">Загрузка остановлена</string>
+  <string name="qol_download_stopped_waited">Связи с сервером не было 6 часов. Нажмите, чтобы попробовать снова</string>
+  <string name="qol_download_stopped_time_limit">Android ограничил время загрузки в фоне. Нажмите, чтобы продолжить</string>
+  <string name="qol_download_stopped_unauthorized">Сервер не принял вход. Откройте приложение и войдите снова</string>
+  <string name="qol_download_stopped_no_space">Не хватает места. Освободите место и нажмите, чтобы продолжить</string>
+  <string name="qol_download_ready_title">Загрузку можно продолжить</string>
+  <string name="qol_download_ready_text">Сервер снова доступен. Нажмите, чтобы продолжить</string>
+</resources>

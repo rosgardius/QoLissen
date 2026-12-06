@@ -3,14 +3,16 @@ package org.grakovne.lissen.content.cache.persistent
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.rosgardius.qolissen.covers.CoverImages
+import io.github.rosgardius.qolissen.downloads.DownloadPause
 import io.github.rosgardius.qolissen.downloads.DownloadQueue
 import io.github.rosgardius.qolissen.downloads.DownloadRun
+import io.github.rosgardius.qolissen.downloads.DownloadStopped
+import io.github.rosgardius.qolissen.downloads.ResumableDownload
+import io.github.rosgardius.qolissen.downloads.StopReason
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.withContext
-import okhttp3.Request
 import org.grakovne.lissen.channel.common.MediaChannel
-import org.grakovne.lissen.common.copyTo
 import org.grakovne.lissen.content.cache.common.findRelatedFiles
 import org.grakovne.lissen.content.cache.persistent.api.CachedBookRepository
 import org.grakovne.lissen.content.cache.persistent.api.CachedLibraryRepository
@@ -21,7 +23,6 @@ import org.grakovne.lissen.domain.DownloadOption
 import org.grakovne.lissen.domain.PlayingChapter
 import timber.log.Timber
 import java.io.File
-import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.coroutineContext
@@ -38,6 +39,7 @@ class ContentCachingManager
     private val progress: ContentCachingProgress,
     private val downloadQueue: DownloadQueue,
     private val downloadRun: DownloadRun,
+    private val downloadPause: DownloadPause,
   ) {
     fun cacheMediaItem(
       mediaItem: DetailedItem,
@@ -76,33 +78,28 @@ class ContentCachingManager
 
       emit(CacheState(CacheStatus.Caching))
 
-      val mediaCachingResult =
+      // QoLissen: files already fetched stay on disk; a lost network or server is retried by the service
+      try {
         cacheBookMedia(
           mediaItem.id,
           requestedFiles,
           channel,
         ) { withContext(context) { emit(CacheState(CacheStatus.Caching, it)) } }
+      } catch (stopped: DownloadStopped) {
+        if (stopped.reason != StopReason.BOOK_FAILED) throw stopped
 
-      val coverCachingResult = cacheBookCover(mediaItem, channel)
-      val authorImagesCachingResult = cacheAuthorImages(mediaItem, channel)
-      val librariesCachingResult = cacheLibraries(channel)
-
-      when {
-        listOf(
-          mediaCachingResult,
-          coverCachingResult,
-          authorImagesCachingResult,
-          librariesCachingResult,
-        ).all { it.status == CacheStatus.Completed } -> {
-          cacheBookInfo(mediaItem, requestedChapters)
-          emit(CacheState(CacheStatus.Completed))
-        }
-
-        else -> {
-          cachingChapters.map { dropCache(mediaItem, it) }
-          emit(CacheState(CacheStatus.Error))
-        }
+        Timber.e("Unable to cache media content for ${mediaItem.id}: ${stopped.message}")
+        emit(CacheState(CacheStatus.Error))
+        return@flow
       }
+
+      cacheBookCover(mediaItem, channel)
+      cacheAuthorImages(mediaItem, channel)
+      // the library list is retried with the next book
+      cacheLibraries(channel)
+
+      cacheBookInfo(mediaItem, requestedChapters)
+      emit(CacheState(CacheStatus.Completed))
     }
 
     suspend fun dropCache(
@@ -172,68 +169,32 @@ class ContentCachingManager
       files: List<BookFile>,
       channel: MediaChannel,
       onProgress: suspend (Double) -> Unit,
-    ): CacheState =
-      withContext(Dispatchers.IO) {
-        val client =
-          channel.provideDownloadClient()
-            ?: run {
-              Timber.e("Unable to cache media content for $bookId: no download client available")
-              return@withContext CacheState(CacheStatus.Error)
-            }
+    ) {
+      val client =
+        channel.provideDownloadClient()
+          ?: throw DownloadStopped(StopReason.BOOK_FAILED, "No download client available")
 
-        val totalFileSize = files.mapNotNull { it.size }.sum()
-        val reportingSizeThreshold = totalFileSize / 100.0
-        var fetchedFileSize = 0.0
+      val download = ResumableDownload(client, downloadPause::hasNetwork, downloadPause::progressed)
 
-        files.forEach { file ->
-          val uri = channel.provideFileUri(bookId, file.id)
-          val request = Request.Builder().url(uri.toString()).build()
-          val response =
-            try {
-              client.newCall(request).execute()
-            } catch (ex: IOException) {
-              Timber.e("Unable to cache media content for $bookId due to: ${ex.message}")
-              return@withContext CacheState(CacheStatus.Error)
-            }
+      val totalFileSize = files.mapNotNull { it.size }.sum()
+      val reportingSizeThreshold = totalFileSize / 100.0
+      var fetchedFileSize = 0L
+      var lastReportedSize = 0L
 
-          if (!response.isSuccessful) {
-            Timber.e("Unable to cache media content: $response")
-            response.close()
-            return@withContext CacheState(CacheStatus.Error)
-          }
+      files.forEach { file ->
+        val uri = channel.provideFileUri(bookId, file.id)
+        val dest = properties.provideMediaCachePatch(bookId, file.id)
 
-          val body = response.body
-          val dest = properties.provideMediaCachePatch(bookId, file.id)
-          val tempDest = File(dest.parent, "${dest.name}.tmp")
-          dest.parentFile?.mkdirs()
+        download.fetch(uri.toString(), dest, file.size) { bytes ->
+          fetchedFileSize += bytes
 
-          try {
-            tempDest.outputStream().use { output ->
-              body.byteStream().use { input ->
-                var lastReportedSize = 0.0
-                input.copyTo(output) {
-                  fetchedFileSize += it
-
-                  if (totalFileSize > 0 && fetchedFileSize - lastReportedSize >= reportingSizeThreshold) {
-                    lastReportedSize = fetchedFileSize
-                    onProgress(fetchedFileSize / totalFileSize.toDouble())
-                  }
-                }
-              }
-            }
-            if (!tempDest.renameTo(dest)) {
-              return@withContext CacheState(CacheStatus.Error)
-            }
-          } catch (ex: Exception) {
-            Timber.e("Unable to cache media file ${file.id} for $bookId due to: ${ex.message}")
-            return@withContext CacheState(CacheStatus.Error)
-          } finally {
-            tempDest.delete()
+          if (totalFileSize > 0 && fetchedFileSize - lastReportedSize >= reportingSizeThreshold) {
+            lastReportedSize = fetchedFileSize
+            onProgress(fetchedFileSize / totalFileSize.toDouble())
           }
         }
-
-        CacheState(CacheStatus.Completed)
       }
+    }
 
     private suspend fun cacheBookCover(
       book: DetailedItem,

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="qol_download_paused_title">Download paused</string>
+  <string name="qol_download_paused_no_network">No network. The download continues when the phone is online again</string>
+  <string name="qol_download_paused_server">The server is not responding. The download continues when it answers</string>
+  <string name="qol_download_paused_local_server">The server is on a local network the phone is not connected to</string>
+  <string name="qol_download_stopped_title">Download stopped</string>
+  <string name="qol_download_stopped_waited">No connection to the server for 6 hours. Tap to try again</string>
+  <string name="qol_download_stopped_time_limit">Android limited the time for downloads in the background. Tap to continue</string>
+  <string name="qol_download_stopped_unauthorized">The server did not accept the login. Open the app to sign in again</string>
+  <string name="qol_download_stopped_no_space">Not enough storage. Free some space and tap to continue</string>
+  <string name="qol_download_ready_title">The download can continue</string>
+  <string name="qol_download_ready_text">The server is reachable again. Tap to continue</string>
+</resources>

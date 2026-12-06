@@ -47,6 +47,7 @@ class ContentCachingManagerTest {
         progress = progress,
         downloadQueue = downloadQueue,
         downloadRun = DownloadRun(),
+        downloadPause = mockk(relaxed = true),
       )
   }
 
