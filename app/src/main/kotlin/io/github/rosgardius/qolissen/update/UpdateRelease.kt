@@ -46,7 +46,7 @@ sealed interface UpdateStatus {
     val release: UpdateRelease,
   ) : UpdateStatus
 
-  /** [percent] moves in steps of [PERCENT_STEP]. */
+  /** [percent] changes at most every [PROGRESS_INTERVAL_MS]. */
   data class Downloading(
     val release: UpdateRelease,
     val percent: Int,
@@ -70,7 +70,8 @@ sealed interface UpdateStatus {
   ) : UpdateStatus
 
   companion object {
-    const val PERCENT_STEP = 5
+    /** How often the download progress may change: a slow download still shows that it moves. */
+    const val PROGRESS_INTERVAL_MS = 500L
   }
 }
 
@@ -93,12 +94,11 @@ data class UpdateState(
   val latest: UpdateRelease? get() = newer.firstOrNull()
 }
 
-/** [downloaded] of [total] bytes as a percent rounded down to [UpdateStatus.PERCENT_STEP]. */
-fun steppedPercent(
+/** [downloaded] of [total] bytes as a whole percent, rounded down. */
+fun downloadPercent(
   downloaded: Long,
   total: Long,
 ): Int {
   if (total <= 0) return 0
-  val percent = (downloaded.coerceIn(0, total) * 100 / total).toInt()
-  return percent / UpdateStatus.PERCENT_STEP * UpdateStatus.PERCENT_STEP
+  return (downloaded.coerceIn(0, total) * 100 / total).toInt()
 }

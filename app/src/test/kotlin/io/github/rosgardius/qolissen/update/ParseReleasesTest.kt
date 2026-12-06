@@ -48,12 +48,12 @@ class ParseReleasesTest {
   }
 
   @Test
-  fun `percent moves in steps of five`() {
-    assertEquals(0, steppedPercent(4, 100))
-    assertEquals(5, steppedPercent(9, 100))
-    assertEquals(45, steppedPercent(499, 1000))
-    assertEquals(100, steppedPercent(1000, 1000))
-    assertEquals(0, steppedPercent(10, 0))
+  fun `percent is whole and rounded down`() {
+    assertEquals(0, downloadPercent(9, 1000))
+    assertEquals(9, downloadPercent(9, 100))
+    assertEquals(49, downloadPercent(499, 1000))
+    assertEquals(100, downloadPercent(1000, 1000))
+    assertEquals(0, downloadPercent(10, 0))
   }
 }
 

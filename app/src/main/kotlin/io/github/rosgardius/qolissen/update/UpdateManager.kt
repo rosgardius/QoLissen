@@ -2,6 +2,7 @@ package io.github.rosgardius.qolissen.update
 
 import android.content.Context
 import android.content.Intent
+import android.os.SystemClock
 import androidx.media3.exoplayer.ExoPlayer
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
@@ -73,7 +74,7 @@ class UpdateManager
 
         store.partBytes(
           latest,
-        ) > 0 -> UpdateStatus.Downloading(latest, steppedPercent(store.partBytes(latest), latest.apkSize), paused = true)
+        ) > 0 -> UpdateStatus.Downloading(latest, downloadPercent(store.partBytes(latest), latest.apkSize), paused = true)
 
         else -> UpdateStatus.Available(latest)
       }
@@ -130,19 +131,23 @@ class UpdateManager
     }
 
     private suspend fun runDownload(release: UpdateRelease) {
-      var percent = steppedPercent(store.partBytes(release), release.apkSize)
+      var percent = downloadPercent(store.partBytes(release), release.apkSize)
+      var shownAt = SystemClock.elapsedRealtime()
       setStatus(UpdateStatus.Downloading(release, percent, paused = false))
 
       try {
         val apk =
           downloader.download(release) { bytes ->
-            val stepped = steppedPercent(bytes, release.apkSize)
-            if (stepped == percent) return@download
-            percent = stepped
+            val now = SystemClock.elapsedRealtime()
+            if (now - shownAt < UpdateStatus.PROGRESS_INTERVAL_MS) return@download
+            val next = downloadPercent(bytes, release.apkSize)
+            if (next == percent) return@download
+            percent = next
+            shownAt = now
             _state.update { state ->
               val current = state.status
               if (current is UpdateStatus.Downloading && current.release == release && !current.paused) {
-                state.copy(status = current.copy(percent = stepped))
+                state.copy(status = current.copy(percent = next))
               } else {
                 state
               }
