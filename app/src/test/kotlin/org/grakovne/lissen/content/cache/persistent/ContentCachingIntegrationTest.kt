@@ -6,6 +6,7 @@ import com.squareup.moshi.Moshi
 import io.github.rosgardius.qolissen.downloads.DownloadPause
 import io.github.rosgardius.qolissen.downloads.DownloadRun
 import io.github.rosgardius.qolissen.downloads.DownloadStopped
+import io.github.rosgardius.qolissen.downloads.DownloadTracker
 import io.github.rosgardius.qolissen.downloads.StopReason
 import io.mockk.Runs
 import io.mockk.coEvery
@@ -102,6 +103,7 @@ class ContentCachingIntegrationTest {
   private lateinit var channel: LibraryAudiobookshelfChannel
   private lateinit var manager: ContentCachingManager
   private val downloadRun = DownloadRun()
+  private val tracker = DownloadTracker { 0L }
 
   private val chapters =
     listOf(
@@ -219,6 +221,7 @@ class ContentCachingIntegrationTest {
         downloadQueue = mockk(relaxed = true),
         downloadRun = downloadRun,
         downloadPause = DownloadPause({ true }, { 0L }, { 0L }, Random(0)),
+        tracker = tracker,
       )
   }
 
@@ -425,6 +428,35 @@ class ContentCachingIntegrationTest {
 
       assertEquals(CacheState(CacheStatus.Completed), states.last())
       assertEquals(6, server.requestCount)
+    }
+
+  @Test
+  fun `the tracker counts the bytes of a book across a retry`() =
+    runBlocking {
+      tracker.queued("book", "key")
+      coEvery { bookRepository.fetchBook("book") } returns null
+      server.enqueue(audio("bytes-f0"))
+      server.enqueue(notFound())
+      server.enqueue(MockResponse.Builder().code(503).build())
+
+      assertThrows<DownloadStopped> {
+        runBlocking { manager.cacheMediaItem(book, AllItemsDownloadOption, channel, 0.0).toList() }
+      }
+
+      tracker.tick()
+      assertEquals(8L, tracker.progress.value?.doneBytes)
+      assertEquals(16L, tracker.progress.value?.totalBytes)
+
+      coEvery { bookRepository.fetchBook("book") } returns book.copy(chapters = chapters.map { it.copy(available = it.id == "c0") })
+      server.enqueue(audio("bytes-f1"))
+      server.enqueue(notFound())
+      server.enqueue(libraries())
+
+      manager.cacheMediaItem(book, AllItemsDownloadOption, channel, 0.0).toList()
+      tracker.tick()
+
+      assertEquals(16L, tracker.progress.value?.doneBytes)
+      assertEquals(16L, tracker.progress.value?.totalBytes)
     }
 
   @Test

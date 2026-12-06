@@ -1,5 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+  <string name="qol_download_channel">Downloads</string>
+  <string name="qol_download_starting">Downloading</string>
+  <string name="qol_download_progress_title">Downloading: book %1$d of %2$d</string>
+  <string name="qol_download_chapters_title">Downloading chapters: %1$s</string>
+  <string name="qol_download_progress_bytes">%1$s of %2$s</string>
+  <string name="qol_download_speed">%1$s/s</string>
   <string name="qol_download_paused_title">Download paused</string>
   <string name="qol_download_paused_no_network">No network. The download continues when the phone is online again</string>
   <string name="qol_download_paused_server">The server is not responding. The download continues when it answers</string>

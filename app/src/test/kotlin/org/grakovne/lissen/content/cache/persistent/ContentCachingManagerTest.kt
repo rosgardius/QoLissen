@@ -3,6 +3,7 @@ package org.grakovne.lissen.content.cache.persistent
 import android.content.Context
 import io.github.rosgardius.qolissen.downloads.DownloadQueue
 import io.github.rosgardius.qolissen.downloads.DownloadRun
+import io.github.rosgardius.qolissen.downloads.DownloadTracker
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -48,6 +49,7 @@ class ContentCachingManagerTest {
         downloadQueue = downloadQueue,
         downloadRun = DownloadRun(),
         downloadPause = mockk(relaxed = true),
+        tracker = DownloadTracker { 0L },
       )
   }
 

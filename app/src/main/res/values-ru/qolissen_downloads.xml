@@ -1,5 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+  <string name="qol_download_channel">Загрузки</string>
+  <string name="qol_download_starting">Загрузка</string>
+  <string name="qol_download_progress_title">Загрузка: книга %1$d из %2$d</string>
+  <string name="qol_download_chapters_title">Загрузка глав: %1$s</string>
+  <string name="qol_download_progress_bytes">%1$s из %2$s</string>
+  <string name="qol_download_speed">%1$s/с</string>
   <string name="qol_download_paused_title">Загрузка приостановлена</string>
   <string name="qol_download_paused_no_network">Нет сети. Загрузка продолжится, когда появится интернет</string>
   <string name="qol_download_paused_server">Сервер не отвечает. Загрузка продолжится, когда связь установится</string>

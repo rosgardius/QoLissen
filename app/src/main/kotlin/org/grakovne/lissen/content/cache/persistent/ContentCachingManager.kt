@@ -7,6 +7,7 @@ import io.github.rosgardius.qolissen.downloads.DownloadPause
 import io.github.rosgardius.qolissen.downloads.DownloadQueue
 import io.github.rosgardius.qolissen.downloads.DownloadRun
 import io.github.rosgardius.qolissen.downloads.DownloadStopped
+import io.github.rosgardius.qolissen.downloads.DownloadTracker
 import io.github.rosgardius.qolissen.downloads.ReadyChapters
 import io.github.rosgardius.qolissen.downloads.ResumableDownload
 import io.github.rosgardius.qolissen.downloads.StopReason
@@ -41,6 +42,7 @@ class ContentCachingManager
     private val downloadQueue: DownloadQueue,
     private val downloadRun: DownloadRun,
     private val downloadPause: DownloadPause,
+    private val tracker: DownloadTracker,
   ) {
     fun cacheMediaItem(
       mediaItem: DetailedItem,
@@ -58,24 +60,20 @@ class ContentCachingManager
           currentTotalPosition = currentTotalPosition,
         )
 
-      // compare by id: the cached item is canonical, while the playing one may be reordered with different bounds
-      val existingChapterIds =
-        bookRepository
-          .fetchBook(bookId = mediaItem.id)
-          ?.chapters
-          ?.filter { it.available }
-          ?.map { it.id }
-          ?.toSet()
-          ?: emptySet()
-
-      val cachingChapters = requestedChapters.filterNot { it.id in existingChapterIds }
+      val cachingChapters = missingChapters(mediaItem, requestedChapters)
 
       val requestedFiles = findRequestedFiles(mediaItem, cachingChapters)
+
+      // QoLissen: the tracker learns what the book fetches now; a book that does not fit stops the queue
+      val missing = missingBytes(mediaItem.id, requestedFiles)
+      tracker.started(mediaItem.id, mediaItem.title, missing)
 
       if (requestedFiles.isEmpty()) {
         emit(CacheState(CacheStatus.Completed))
         return@flow
       }
+
+      checkSpace(missing)
 
       emit(CacheState(CacheStatus.Caching))
 
@@ -167,6 +165,61 @@ class ContentCachingManager
       }
     }
 
+    /** QoLissen: the bytes a download of [item] still has to fetch, or null when a file has no known size. */
+    suspend fun missingBytes(
+      item: DetailedItem,
+      option: DownloadOption,
+      position: Double,
+    ): Long? {
+      val chapters = missingChapters(item, calculateRequestedChapters(item, option, position))
+      return missingBytes(item.id, findRequestedFiles(item, chapters))
+    }
+
+    private suspend fun missingBytes(
+      bookId: String,
+      files: List<BookFile>,
+    ): Long? =
+      withContext(Dispatchers.IO) {
+        files
+          .map { file -> file.size?.let { ResumableDownload.missingBytes(properties.provideMediaCachePatch(bookId, file.id), it) } }
+          .takeIf { sizes -> sizes.none { it == null } }
+          ?.sumOf { it ?: 0 }
+      }
+
+    // compare by id: the cached item is canonical, while the playing one may be reordered with different bounds
+    private suspend fun missingChapters(
+      book: DetailedItem,
+      requested: List<PlayingChapter>,
+    ): List<PlayingChapter> {
+      val existingChapterIds =
+        bookRepository
+          .fetchBook(bookId = book.id)
+          ?.chapters
+          ?.filter { it.available }
+          ?.map { it.id }
+          ?.toSet()
+          ?: emptySet()
+
+      return requested.filterNot { it.id in existingChapterIds }
+    }
+
+    // QoLissen: a book that does not fit stops the queue before it fills the storage
+    private suspend fun checkSpace(missing: Long?) {
+      if (missing == null) return
+
+      val free =
+        withContext(Dispatchers.IO) {
+          properties.provideActiveStorage().let {
+            it.mkdirs()
+            it.usableSpace
+          }
+        }
+
+      if (free < missing + SPACE_MARGIN_BYTES) {
+        throw DownloadStopped(StopReason.NO_SPACE, "Not enough storage: $free bytes free, $missing needed")
+      }
+    }
+
     fun hasMetadataCached(mediaItemId: String) = bookRepository.provideCacheState(mediaItemId)
 
     fun hasMetadataCached(
@@ -187,7 +240,11 @@ class ContentCachingManager
         channel.provideDownloadClient()
           ?: throw DownloadStopped(StopReason.BOOK_FAILED, "No download client available")
 
-      val download = ResumableDownload(client, downloadPause::hasNetwork, downloadPause::progressed)
+      val download =
+        ResumableDownload(client, downloadPause::hasNetwork) { bytes ->
+          downloadPause.progressed()
+          tracker.received(bookId, bytes)
+        }
 
       val totalFileSize = files.mapNotNull { it.size }.sum()
       val reportingSizeThreshold = totalFileSize / 100.0
@@ -312,4 +369,9 @@ class ContentCachingManager
       requestedChapters
         .flatMap { findRelatedFiles(it, book.files) }
         .distinctBy { it.id }
+
+    private companion object {
+      // room for the database, covers and what other apps write meanwhile
+      const val SPACE_MARGIN_BYTES = 32L * 1024 * 1024
+    }
   }

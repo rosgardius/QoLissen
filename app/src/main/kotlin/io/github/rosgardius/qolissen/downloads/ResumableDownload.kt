@@ -22,12 +22,13 @@ import java.util.concurrent.TimeUnit
 class ResumableDownload(
   client: OkHttpClient,
   private val hasNetwork: () -> Boolean,
-  private val onReceived: () -> Unit = {},
+  /** Every chunk read, without suspending: the tracker counts bytes and speed from it. */
+  private val onReceived: (Long) -> Unit = {},
 ) {
   // a stalled connection is a failure to retry, not a wait of two minutes
   private val client = client.newBuilder().readTimeout(READ_TIMEOUT_S, TimeUnit.SECONDS).build()
 
-  /** [onBytes] gets the bytes already on disk first, then every chunk read. */
+  /** [onBytes] gets the bytes already on disk first, then the bytes read, in batches of [REPORT_BYTES]. */
   suspend fun fetch(
     url: String,
     dest: File,
@@ -161,6 +162,8 @@ class ResumableDownload(
       input.use {
         val buffer = ByteArray(BUFFER_SIZE)
 
+        var unreported = 0L
+
         while (true) {
           currentCoroutineContext().ensureActive()
 
@@ -179,9 +182,16 @@ class ResumableDownload(
             throw DownloadStopped(DownloadStops.ofWrite(error), "Write failed: ${error.message}", error)
           }
 
-          onReceived()
-          onBytes(read.toLong())
+          onReceived(read.toLong())
+
+          unreported += read
+          if (unreported >= REPORT_BYTES) {
+            onBytes(unreported)
+            unreported = 0
+          }
         }
+
+        if (unreported > 0) onBytes(unreported)
       }
     }
   }
@@ -208,9 +218,24 @@ class ResumableDownload(
 
   companion object {
     const val READ_TIMEOUT_S = 30L
-    private const val BUFFER_SIZE = 8 * 1024
+    const val REPORT_BYTES = 256 * 1024L
+    private const val BUFFER_SIZE = 64 * 1024
     private const val HTTP_PARTIAL = 206
     private const val HTTP_RANGE_NOT_SATISFIABLE = 416
     private val RANGE = Regex("""bytes\s+(\d+)-""")
+
+    /** Bytes still to fetch for [dest]: a complete file needs none, a part that can be continued needs the rest. */
+    fun missingBytes(
+      dest: File,
+      size: Long,
+    ): Long {
+      if (dest.exists() && dest.length() == size) return 0
+
+      val part = File(dest.parentFile, "${dest.name}.part")
+      val etag = File(dest.parentFile, "${dest.name}.etag")
+      val offset = if (part.exists() && etag.exists()) part.length() else 0L
+
+      return if (offset in 1 until size) size - offset else size
+    }
   }
 }

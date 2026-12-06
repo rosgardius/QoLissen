@@ -12,17 +12,22 @@ import dagger.hilt.android.AndroidEntryPoint
 import io.github.rosgardius.qolissen.downloads.DownloadLocks
 import io.github.rosgardius.qolissen.downloads.DownloadNotices
 import io.github.rosgardius.qolissen.downloads.DownloadPause
+import io.github.rosgardius.qolissen.downloads.DownloadPlanner
+import io.github.rosgardius.qolissen.downloads.DownloadProgress
 import io.github.rosgardius.qolissen.downloads.DownloadQueue
 import io.github.rosgardius.qolissen.downloads.DownloadResumeJobs
 import io.github.rosgardius.qolissen.downloads.DownloadRun
 import io.github.rosgardius.qolissen.downloads.DownloadStopped
 import io.github.rosgardius.qolissen.downloads.DownloadStops
+import io.github.rosgardius.qolissen.downloads.DownloadTracker
 import io.github.rosgardius.qolissen.downloads.QueuedDownload
 import io.github.rosgardius.qolissen.downloads.StopReason
 import io.github.rosgardius.qolissen.downloads.toTask
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -72,6 +77,12 @@ class ContentCachingService : LifecycleService() {
   @Inject
   lateinit var resumeJobs: DownloadResumeJobs
 
+  @Inject
+  lateinit var tracker: DownloadTracker
+
+  @Inject
+  lateinit var planner: DownloadPlanner
+
   @Volatile
   private var stopping = false
 
@@ -86,13 +97,21 @@ class ContentCachingService : LifecycleService() {
   override fun onCreate() {
     super.onCreate()
 
-    // QoLissen: the notification tells why downloads wait, and shows the progress again when they go on
+    // QoLissen: the notification follows the tracker, at most once a second
+    lifecycleScope.launch { downloadPause.reason.collect { tracker.paused(it) } }
+
     lifecycleScope.launch {
-      downloadPause.reason.collect { reason ->
-        when {
-          reason != null -> downloadNotices.paused(reason)
-          registry.inProgress() -> notificationService.updateCachingNotification(registry.notificationItems())
-        }
+      while (isActive) {
+        tracker.tick()
+        delay(TICK_MS)
+      }
+    }
+
+    lifecycleScope.launch {
+      tracker.progress.collect { progress ->
+        if (stopping || progress == null || progress.state == DownloadProgress.State.Waiting) return@collect
+        downloadNotices.progress(progress)
+        delay(TICK_MS)
       }
     }
   }
@@ -104,6 +123,9 @@ class ContentCachingService : LifecycleService() {
   ): Int {
     // QoLissen: a restart after the process was killed brings no intent, and may still start in the foreground
     val action = intent?.action ?: RESUME_QUEUE_ACTION
+
+    // QoLissen: a run starts anew when nothing runs
+    if (registry.inProgress().not()) tracker.reset()
 
     stopping = false
     resumeJobs.cancel()
@@ -128,7 +150,7 @@ class ContentCachingService : LifecycleService() {
   }
 
   private fun startForegroundWithProgress(): Boolean {
-    val notification = notificationService.updateCachingNotification(registry.notificationItems())
+    val notification = downloadNotices.progress(tracker.progress.value)
 
     return attemptForegroundStart("Unable to promote caching service to foreground, rejecting the start") {
       ServiceCompat.startForeground(
@@ -204,6 +226,12 @@ class ContentCachingService : LifecycleService() {
   ) {
     Timber.d("Starting caching for ${task.itemId}: option=${task.options}")
 
+    // QoLissen: books of the queue are sized ahead of their turn; automatic downloads count in the speed only
+    if (task.auto.not()) {
+      tracker.queued(task.itemId, entry.key)
+      planner.plan(lifecycleScope, task, entry.key)
+    }
+
     val job =
       lifecycleScope.launch(start = CoroutineStart.LAZY) {
         when (task.auto) {
@@ -224,6 +252,10 @@ class ContentCachingService : LifecycleService() {
       if (keptKeys.contains(entry.key).not()) {
         downloadQueue.remove(entry.key)
       }
+
+      tracker.ended(task.itemId, entry.key)
+      planner.forget(task.itemId, entry.key)
+      if (task.auto) tracker.autoEnded(task.itemId)
 
       if (stopping.not() && registry.inProgress().not()) {
         finish()
@@ -251,6 +283,7 @@ class ContentCachingService : LifecycleService() {
 
         else -> {
           registry.markError()
+          tracker.failed(task.itemId)
           cacheProgressBus.emit(task.itemId, CacheState(CacheStatus.Error))
         }
       }
@@ -260,6 +293,9 @@ class ContentCachingService : LifecycleService() {
   }
 
   private suspend fun attemptCaching(task: ContentCachingTask) {
+    // QoLissen: the first attempt takes the item the planner fetched; a retry fetches it again, refreshing the login
+    planner.take(task.itemId)?.let { return cacheFetchedItem(it, task) }
+
     mediaProvider
       .fetchBook(task.itemId, task.libraryType)
       .foldAsync(
@@ -275,6 +311,8 @@ class ContentCachingService : LifecycleService() {
     item: DetailedItem,
     task: ContentCachingTask,
   ) {
+    if (task.auto) tracker.autoStarted(item.id, item.title)
+
     val executor =
       ContentCachingExecutor(
         item = item,
@@ -296,8 +334,10 @@ class ContentCachingService : LifecycleService() {
 
         Timber.d("Caching progress updated: $progress")
 
-        if (registry.inProgress() && downloadPause.reason.value == null) {
-          notificationService.updateCachingNotification(registry.notificationItems())
+        when (progress.status) {
+          CacheStatus.Completed -> tracker.completed(item.id)
+          CacheStatus.Error -> tracker.failed(item.id)
+          else -> Unit
         }
       }
   }
@@ -322,6 +362,8 @@ class ContentCachingService : LifecycleService() {
     keepScheduledEntries()
     downloadRun.reset()
     downloadPause.reset()
+    planner.clear()
+    tracker.waiting()
 
     val interrupted = registry.drainAll()
 
@@ -343,6 +385,7 @@ class ContentCachingService : LifecycleService() {
     keepScheduledEntries()
     downloadRun.reset()
     downloadPause.reset()
+    planner.clear()
     val leftovers = registry.drainAll()
 
     if (leftovers.isNotEmpty()) {
@@ -363,10 +406,13 @@ class ContentCachingService : LifecycleService() {
   private fun finish(errored: Boolean = registry.hasErrors()) {
     downloadRun.reset()
     downloadPause.reset()
+    planner.clear()
+    tracker.reset()
 
     when (errored) {
       true -> {
-        notificationService.updateErrorNotification()
+        // QoLissen: on the download channel of the fork
+        downloadNotices.failed()
         stopForeground(STOP_FOREGROUND_DETACH)
       }
 
@@ -386,6 +432,8 @@ class ContentCachingService : LifecycleService() {
     const val CACHING_TASK_EXTRA = "CACHING_TASK_EXTRA"
 
     const val RESUME_QUEUE_ACTION = "io.github.rosgardius.qolissen.RESUME_DOWNLOAD_QUEUE"
+
+    private const val TICK_MS = 1_000L
 
     fun requestStart(
       context: Context,

@@ -7,6 +7,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.text.format.Formatter
 import dagger.hilt.android.qualifiers.ApplicationContext
 import org.grakovne.lissen.R
 import org.grakovne.lissen.common.NetworkService
@@ -15,7 +16,7 @@ import org.grakovne.lissen.content.cache.persistent.ContentCachingNotificationSe
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** The download notification while downloads wait, after they stopped, and when they can go on. */
+/** The download notification: progress, the reason downloads wait, why they stopped, and that they can go on. */
 @Singleton
 class DownloadNotices
   @Inject
@@ -26,14 +27,48 @@ class DownloadNotices
   ) {
     private val manager = context.getSystemService(NotificationManager::class.java)
 
-    fun paused(reason: StopReason): Notification =
-      builder()
-        .setContentTitle(context.getString(R.string.qol_download_paused_title))
-        .setContentText(context.getString(pausedText(reason)))
+    /** The notification of a running or paused download; [progress] null before the tracker knows anything. */
+    fun progress(progress: DownloadProgress?): Notification {
+      val state = progress?.state
+      val title: String
+      val text: String?
+
+      when {
+        state is DownloadProgress.State.Paused -> {
+          title = context.getString(R.string.qol_download_paused_title)
+          text = context.getString(pausedText(state.reason))
+        }
+
+        progress == null || (progress.bookCount == 0 && progress.title == null) -> {
+          title = context.getString(R.string.qol_download_starting)
+          text = null
+        }
+
+        // only the automatic download of the playing book: a service of the player, not a book of the queue
+        progress.bookCount == 0 -> {
+          title = context.getString(R.string.qol_download_chapters_title, progress.title)
+          text = progress.bytesPerSecond?.let(::speed)
+        }
+
+        else -> {
+          title = context.getString(R.string.qol_download_progress_title, progress.bookIndex, progress.bookCount)
+          text = progressText(progress)
+        }
+      }
+
+      val percent = progress?.percent?.takeIf { progress.bookCount > 0 }
+
+      return builder()
+        .setContentTitle(title)
+        .apply { text?.let { setContentText(it).setStyle(Notification.BigTextStyle().bigText(it)) } }
         .setOngoing(true)
+        // one notification updated in place: it alerts, and a screen reader announces it, only when first posted
         .setOnlyAlertOnce(true)
+        .setShowWhen(false)
+        .setProgress(100, percent ?: 0, percent == null)
         .build()
         .also(::post)
+    }
 
     /** [reason] is null when Android ended the service for its time limit. */
     fun stopped(reason: StopReason?) {
@@ -49,6 +84,31 @@ class DownloadNotices
     }
 
     fun ready() = post(finished(R.string.qol_download_ready_title, R.string.qol_download_ready_text))
+
+    /** Some books of the run were not downloaded. */
+    fun failed() =
+      post(finished(R.string.notification_content_caching_error_title, R.string.notification_content_caching_error_description))
+
+    // "Title — 120 MB of 1.2 GB, 2.5 MB/s"
+    private fun progressText(progress: DownloadProgress): String? {
+      val bytes =
+        when (val total = progress.totalBytes) {
+          null -> progress.doneBytes.takeIf { it > 0 }?.let(::size)
+          else -> context.getString(R.string.qol_download_progress_bytes, size(progress.doneBytes), size(total))
+        }
+
+      val figures = listOfNotNull(bytes, progress.bytesPerSecond?.let(::speed)).joinToString(", ")
+
+      return when {
+        progress.title == null -> figures.ifEmpty { null }
+        figures.isEmpty() -> progress.title
+        else -> "${progress.title} — $figures"
+      }
+    }
+
+    private fun size(bytes: Long) = Formatter.formatShortFileSize(context, bytes)
+
+    private fun speed(bytesPerSecond: Long) = context.getString(R.string.qol_download_speed, size(bytesPerSecond))
 
     private fun pausedText(reason: StopReason): Int =
       when {
@@ -81,26 +141,37 @@ class DownloadNotices
         ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         ?.let { PendingIntent.getActivity(context, 0, it, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT) }
 
-    private fun builder(): Notification.Builder {
-      // the channel of the upstream download notification, created the same way
+    /**
+     * A silent channel of default importance: Android hides notifications of a low one from the lock screen. It
+     * replaces the upstream low one, whose importance an app cannot raise.
+     */
+    private val channel: String by lazy {
       val channel =
-        NotificationChannel(
-          CHANNEL_ID,
-          context.getString(R.string.notification_content_caching_channel),
-          NotificationManager.IMPORTANCE_LOW,
-        )
+        NotificationChannel(CHANNEL_ID, context.getString(R.string.qol_download_channel), NotificationManager.IMPORTANCE_DEFAULT)
+          .apply {
+            setSound(null, null)
+            enableVibration(false)
+            setShowBadge(false)
+          }
       manager.createNotificationChannel(channel)
-
-      return Notification
-        .Builder(context, CHANNEL_ID)
-        .setSmallIcon(R.drawable.ic_downloading)
+      // Android refuses to delete a channel a foreground service is posting to; it stays then
+      runCatching { manager.deleteNotificationChannel(UPSTREAM_CHANNEL_ID) }
+      CHANNEL_ID
     }
+
+    private fun builder(): Notification.Builder =
+      Notification
+        .Builder(context, channel)
+        .setSmallIcon(R.drawable.ic_downloading)
+        // a book title and the progress are not secrets worth unlocking the phone for
+        .setVisibility(Notification.VISIBILITY_PUBLIC)
 
     // without the notification permission Android drops it quietly
     @SuppressLint("MissingPermission")
     private fun post(notification: Notification) = manager.notify(NOTIFICATION_ID, notification)
 
     private companion object {
-      const val CHANNEL_ID = "caching_channel"
+      const val CHANNEL_ID = "qol_downloads"
+      const val UPSTREAM_CHANNEL_ID = "caching_channel"
     }
   }
