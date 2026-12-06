@@ -53,7 +53,7 @@ class DownloadResumeJobs
 
     /** True when the server did not answer: [schedule] the next attempt once the job has finished. */
     internal suspend fun runJob(attempt: Int): Boolean {
-      if (queue.entries.value.isEmpty()) return false
+      if (queue.userEntries().isEmpty() || queue.paused.value) return false
 
       // any answer but a failure to reach the server will do: the app sorts out the rest
       val answered =

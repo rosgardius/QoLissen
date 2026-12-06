@@ -17,6 +17,7 @@ import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.navigation.compose.rememberNavController
 import coil3.ImageLoader
 import dagger.hilt.android.AndroidEntryPoint
+import io.github.rosgardius.qolissen.downloads.ui.DownloadsTab
 import org.grakovne.lissen.common.NetworkService
 import org.grakovne.lissen.persistence.preferences.AppearancePreferences
 import org.grakovne.lissen.persistence.preferences.PlaybackPreferences
@@ -118,6 +119,7 @@ class AppActivity : ComponentActivity() {
   }
 
   private fun getLaunchAction(intent: Intent?): AppLaunchAction {
+    DownloadsTab.request(intent) // QoLissen: the tab of the downloads screen
     val action =
       when (intent?.action) {
         CONTINUE_PLAYBACK -> AppLaunchAction.CONTINUE_PLAYBACK

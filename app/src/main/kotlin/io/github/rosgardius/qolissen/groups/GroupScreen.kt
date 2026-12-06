@@ -60,6 +60,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import coil3.ImageLoader
 import coil3.request.ImageRequest
+import io.github.rosgardius.qolissen.downloads.ui.DownloadsBanner
 import io.github.rosgardius.qolissen.ui.Scaffold
 import kotlinx.coroutines.delay
 import org.grakovne.lissen.R
@@ -126,15 +127,19 @@ fun GroupScreen(
   Scaffold(
     topBar = { GroupTopBar(title = ref.title, onBack = navigation::goBack) },
     bottomBar = {
-      playingBook?.let {
-        Surface(shadowElevation = 4.dp) {
-          MiniPlayerComposable(
-            navController = navigation,
-            book = it,
-            imageLoader = imageLoader,
-            playerViewModel = playerViewModel,
-            libraryType = it.libraryType,
-          )
+      Column {
+        DownloadsBanner(onOpen = { navigation.showCachedItemsSettings() })
+
+        playingBook?.let {
+          Surface(shadowElevation = 4.dp) {
+            MiniPlayerComposable(
+              navController = navigation,
+              book = it,
+              imageLoader = imageLoader,
+              playerViewModel = playerViewModel,
+              libraryType = it.libraryType,
+            )
+          }
         }
       }
     },

@@ -66,6 +66,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.paging.LoadState
 import androidx.paging.compose.collectAsLazyPagingItems
 import coil3.ImageLoader
+import io.github.rosgardius.qolissen.downloads.ui.DownloadsBanner
 import io.github.rosgardius.qolissen.groups.rememberGroupOpener
 import io.github.rosgardius.qolissen.librarycount.LibraryCountCaption
 import io.github.rosgardius.qolissen.ui.Scaffold
@@ -377,15 +378,20 @@ fun LibraryScreen(
       )
     },
     bottomBar = {
-      playingBook?.let {
-        Surface(shadowElevation = 4.dp) {
-          MiniPlayerComposable(
-            navController = navController,
-            book = it,
-            imageLoader = imageLoader,
-            playerViewModel = playerViewModel,
-            libraryType = it.libraryType ?: preferredLibrary?.type,
-          )
+      Column {
+        // QoLissen: the download queue, above the mini player
+        DownloadsBanner(onOpen = { navController.showCachedItemsSettings() })
+
+        playingBook?.let {
+          Surface(shadowElevation = 4.dp) {
+            MiniPlayerComposable(
+              navController = navController,
+              book = it,
+              imageLoader = imageLoader,
+              playerViewModel = playerViewModel,
+              libraryType = it.libraryType ?: preferredLibrary?.type,
+            )
+          }
         }
       }
     },

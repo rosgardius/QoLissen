@@ -9,6 +9,7 @@ import androidx.core.app.ServiceCompat
 import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.lifecycleScope
 import dagger.hilt.android.AndroidEntryPoint
+import io.github.rosgardius.qolissen.downloads.DownloadControl
 import io.github.rosgardius.qolissen.downloads.DownloadLocks
 import io.github.rosgardius.qolissen.downloads.DownloadNotices
 import io.github.rosgardius.qolissen.downloads.DownloadParallelism
@@ -88,6 +89,9 @@ class ContentCachingService : LifecycleService() {
   @Inject
   lateinit var parallelism: DownloadParallelism
 
+  @Inject
+  lateinit var control: DownloadControl
+
   @Volatile
   private var stopping = false
 
@@ -104,6 +108,9 @@ class ContentCachingService : LifecycleService() {
 
     // QoLissen: the notification follows the tracker, at most once a second
     lifecycleScope.launch { downloadPause.reason.collect { tracker.paused(it) } }
+
+    // QoLissen: a pause of the user stops the books of the queue; automatic downloads go on
+    lifecycleScope.launch { downloadQueue.paused.collect { if (it) pauseUserBooks() } }
 
     lifecycleScope.launch {
       while (isActive) {
@@ -131,6 +138,10 @@ class ContentCachingService : LifecycleService() {
     // QoLissen: a restart after the process was killed brings no intent, and may still start in the foreground
     val action = intent?.action ?: RESUME_QUEUE_ACTION
 
+    // QoLissen: Continue of the notification, and a new download of the user, end a pause
+    val task = intent?.takeIf { action == CACHE_ITEM_ACTION }?.getSerializableExtraCompat<ContentCachingTask>(CACHING_TASK_EXTRA)
+    if (action == CONTINUE_QUEUE_ACTION || task?.auto == false) downloadQueue.setPaused(false)
+
     // QoLissen: a run starts anew when nothing runs
     if (registry.inProgress().not()) {
       tracker.reset()
@@ -150,7 +161,7 @@ class ContentCachingService : LifecycleService() {
         cacheItem(intent)
       }
 
-      action == RESUME_QUEUE_ACTION -> {
+      action == RESUME_QUEUE_ACTION || action == CONTINUE_QUEUE_ACTION -> {
         resumeQueue()
         if (registry.inProgress().not()) finish()
       }
@@ -218,10 +229,13 @@ class ContentCachingService : LifecycleService() {
     schedule(task, entry)
   }
 
-  // QoLissen: queued books the registry does not know of were left by a process that is gone
+  // QoLissen: queued books the registry does not know of were left by a process that is gone, or paused
   private fun resumeQueue() {
+    val paused = downloadQueue.paused.value
+
     downloadQueue.entries.value
       .filterNot { registry.isScheduled(it.itemId) }
+      .filter { it.auto || paused.not() }
       .forEach { entry ->
         when (val task = entry.toTask()) {
           null -> downloadQueue.remove(entry.key)
@@ -252,6 +266,9 @@ class ContentCachingService : LifecycleService() {
 
     registry.register(task.itemId, job, task.seriesId)
 
+    // a book paused before is run again under the same entry
+    keptKeys.remove(entry.key)
+
     // a queued sequential task has no progress of its own yet, so the sheet would hide its stop control
     lifecycleScope.launch { cacheProgressBus.emit(task.itemId, CacheState(CacheStatus.Caching)) }
 
@@ -266,6 +283,7 @@ class ContentCachingService : LifecycleService() {
       tracker.ended(task.itemId, entry.key)
       planner.forget(task.itemId, entry.key)
       if (task.auto) tracker.autoEnded(task.itemId)
+      control.ended(task.itemId)
 
       if (stopping.not() && registry.inProgress().not()) {
         finish()
@@ -352,6 +370,20 @@ class ContentCachingService : LifecycleService() {
       }
   }
 
+  // QoLissen: the books of the user stay queued with their parts; the service finishes when nothing else runs
+  private fun pauseUserBooks() {
+    val entries = downloadQueue.userEntries().filter { registry.isScheduled(it.itemId) }
+    if (entries.isEmpty()) return
+
+    Timber.d("Pausing downloads of ${entries.map { it.itemId }}")
+    keptKeys.addAll(entries.map { it.key })
+    entries.forEach { registry.cancel(it.itemId) }
+    // a book that waited for the network leaves its reason behind; the automatic download sets its own again
+    downloadPause.reset()
+
+    lifecycleScope.launch { entries.forEach { cacheProgressBus.emit(it.itemId, CacheState(CacheStatus.Idle)) } }
+  }
+
   override fun onTimeout(
     startId: Int,
     fgsType: Int,
@@ -419,14 +451,20 @@ class ContentCachingService : LifecycleService() {
     planner.clear()
     tracker.reset()
 
-    when (errored) {
-      true -> {
+    when {
+      // QoLissen: the user paused the queue
+      downloadQueue.paused.value && downloadQueue.userEntries().isNotEmpty() -> {
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        downloadNotices.userPaused()
+      }
+
+      errored -> {
         // QoLissen: on the download channel of the fork
         downloadNotices.failed()
         stopForeground(STOP_FOREGROUND_DETACH)
       }
 
-      false -> {
+      else -> {
         stopForeground(STOP_FOREGROUND_REMOVE)
         notificationService.cancel()
       }
@@ -442,6 +480,9 @@ class ContentCachingService : LifecycleService() {
     const val CACHING_TASK_EXTRA = "CACHING_TASK_EXTRA"
 
     const val RESUME_QUEUE_ACTION = "io.github.rosgardius.qolissen.RESUME_DOWNLOAD_QUEUE"
+
+    // QoLissen: Continue of the user, which also ends a pause
+    const val CONTINUE_QUEUE_ACTION = "io.github.rosgardius.qolissen.CONTINUE_DOWNLOAD_QUEUE"
 
     private const val TICK_MS = 1_000L
 

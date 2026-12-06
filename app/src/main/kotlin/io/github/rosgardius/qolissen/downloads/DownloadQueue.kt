@@ -36,6 +36,7 @@ data class QueuedDownload(
   val libraryType: LibraryType?,
   val seriesId: String?,
   val auto: Boolean,
+  val title: String? = null,
 )
 
 fun ContentCachingTask.toQueued(key: String = UUID.randomUUID().toString()) =
@@ -47,6 +48,7 @@ fun ContentCachingTask.toQueued(key: String = UUID.randomUUID().toString()) =
     libraryType = libraryType,
     seriesId = seriesId,
     auto = auto,
+    title = title,
   )
 
 /** Null when the option is not known to this version of the app. */
@@ -60,6 +62,7 @@ fun QueuedDownload.toTask(): ContentCachingTask? =
       sequential = !auto,
       seriesId = seriesId,
       auto = auto,
+      title = title,
     )
   }
 
@@ -67,6 +70,8 @@ fun QueuedDownload.toTask(): ContentCachingTask? =
 internal data class QueueFile(
   val version: Int = 1,
   val entries: List<QueuedDownload>,
+  /** The user paused the queue: books of the user wait, automatic downloads go on. */
+  val paused: Boolean = false,
 )
 
 /** The queue on disk: written whole to a temporary file and renamed over the old one. */
@@ -75,22 +80,22 @@ class DownloadQueueStore(
 ) {
   private val adapter = Moshi.Builder().build().adapter(QueueFile::class.java)
 
-  fun read(): List<QueuedDownload> {
-    if (!file.exists()) return emptyList()
+  internal fun read(): QueueFile {
+    if (!file.exists()) return QueueFile(entries = emptyList())
 
     return try {
-      adapter.fromJson(file.readText())?.entries.orEmpty()
+      adapter.fromJson(file.readText()) ?: QueueFile(entries = emptyList())
     } catch (e: Exception) {
       Timber.w(e, "Download queue file is unreadable, starting with an empty queue")
-      emptyList()
+      QueueFile(entries = emptyList())
     }
   }
 
-  fun write(entries: List<QueuedDownload>) {
+  internal fun write(queue: QueueFile) {
     val temp = File(file.parentFile, "${file.name}.tmp")
 
     try {
-      temp.writeText(adapter.toJson(QueueFile(entries = entries)))
+      temp.writeText(adapter.toJson(queue))
       Files.move(temp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
     } catch (e: IOException) {
       Timber.e(e, "Unable to save the download queue")
@@ -114,11 +119,18 @@ class DownloadQueue internal constructor(
     @ApplicationContext context: Context,
   ) : this(DownloadQueueStore(File(context.filesDir, FILE_NAME)), Dispatchers.IO)
 
-  private val _entries = MutableStateFlow(store.read())
+  private val initial = store.read()
+
+  private val _entries = MutableStateFlow(initial.entries)
   val entries: StateFlow<List<QueuedDownload>> = _entries.asStateFlow()
 
+  private val _paused = MutableStateFlow(initial.paused)
+
+  /** The user paused the queue; kept on disk, so a new process does not resume it. */
+  val paused: StateFlow<Boolean> = _paused.asStateFlow()
+
   // every change is sent here under the lock, so the file gets the latest state even before the writer starts
-  private val writes = Channel<List<QueuedDownload>>(Channel.CONFLATED)
+  private val writes = Channel<QueueFile>(Channel.CONFLATED)
 
   init {
     CoroutineScope(SupervisorJob() + writeDispatcher).launch {
@@ -132,9 +144,20 @@ class DownloadQueue internal constructor(
       val next = transform(current)
       if (next == current) return
       _entries.value = next
-      writes.trySend(next)
+      writes.trySend(QueueFile(entries = next, paused = _paused.value))
     }
   }
+
+  fun setPaused(paused: Boolean) {
+    synchronized(this) {
+      if (_paused.value == paused) return
+      _paused.value = paused
+      writes.trySend(QueueFile(entries = _entries.value, paused = paused))
+    }
+  }
+
+  /** Books the user queued, in their order; automatic downloads are a service of the player. */
+  fun userEntries(): List<QueuedDownload> = _entries.value.filterNot { it.auto }
 
   /**
    * Queues [task] and returns its entry, or null when it is an automatic download of a book the user already queued:
@@ -164,6 +187,9 @@ class DownloadQueue internal constructor(
 
   /** Removes the entry only if it is still the one with [key]: a newer request for the book stays. */
   fun remove(key: String) = change { current -> current.filterNot { it.key == key } }
+
+  /** Removes the entries of [itemIds], whatever request they came from. */
+  fun removeItems(itemIds: Collection<String>) = change { current -> current.filterNot { it.itemId in itemIds } }
 
   fun clear() = change { emptyList() }
 

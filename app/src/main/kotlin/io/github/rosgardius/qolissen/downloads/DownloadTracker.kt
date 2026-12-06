@@ -20,6 +20,11 @@ data class DownloadProgress(
   val totalBytes: Long?,
   /** Over the last [DownloadTracker.SPEED_WINDOW_MS]; null while there is too little to tell, paused or waiting. */
   val bytesPerSecond: Long?,
+  /** The book of the queue being fetched, or next to be; null when only the automatic download runs. */
+  val itemId: String? = null,
+  val bookDoneBytes: Long = 0,
+  /** Null while the size of the book is not known. */
+  val bookTotalBytes: Long? = null,
 ) {
   sealed interface State {
     data object Running : State
@@ -200,9 +205,11 @@ class DownloadTracker internal constructor(
     }
 
   private fun snapshot(): DownloadProgress {
-    val counted = books.values.filter { it.status != Status.DROPPED }
-    val doneCount = counted.count { it.status == Status.DONE }
-    val current = counted.firstOrNull { it.status == Status.RUNNING } ?: counted.firstOrNull { it.status == Status.QUEUED }
+    val counted = books.entries.filter { it.value.status != Status.DROPPED }
+    val doneCount = counted.count { it.value.status == Status.DONE }
+    val currentEntry =
+      counted.firstOrNull { it.value.status == Status.RUNNING } ?: counted.firstOrNull { it.value.status == Status.QUEUED }
+    val current = currentEntry?.value
 
     return DownloadProgress(
       state =
@@ -217,6 +224,9 @@ class DownloadTracker internal constructor(
       doneBytes = books.values.sumOf { it.done },
       totalBytes = if (books.values.any { it.total == null }) null else books.values.sumOf { it.total ?: 0 },
       bytesPerSecond = speed(),
+      itemId = currentEntry?.key,
+      bookDoneBytes = current?.done ?: 0,
+      bookTotalBytes = current?.total,
     )
   }
 

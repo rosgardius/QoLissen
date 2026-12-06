@@ -9,10 +9,12 @@ import android.content.Context
 import android.content.Intent
 import android.text.format.Formatter
 import dagger.hilt.android.qualifiers.ApplicationContext
+import io.github.rosgardius.qolissen.downloads.ui.DownloadsTab
 import org.grakovne.lissen.R
 import org.grakovne.lissen.common.NetworkService
 import org.grakovne.lissen.content.LissenMediaProvider
 import org.grakovne.lissen.content.cache.persistent.ContentCachingNotificationService.Companion.NOTIFICATION_ID
+import org.grakovne.lissen.content.cache.persistent.ContentCachingService
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -27,41 +29,88 @@ class DownloadNotices
   ) {
     private val manager = context.getSystemService(NotificationManager::class.java)
 
-    /** The notification of a running or paused download; [progress] null before the tracker knows anything. */
-    fun progress(progress: DownloadProgress?): Notification {
-      val state = progress?.state
-      val title: String
-      val text: String?
+    /** What the downloads do, in the words of the notification; also shown by the downloads screen and the banner. */
+    data class Summary(
+      val title: String,
+      val text: String?,
+      /** Of the queue; null when unknown or only the automatic download runs. */
+      val percent: Int?,
+      /** The screen's first line: the book N of M with its title, or what the queue does. */
+      val heading: String = title,
+      /** The screen's line under the progress: bytes and speed, why it waits, how many books are queued. */
+      val details: String? = text,
+    )
 
-      when {
+    /**
+     * [progress] of the tracker, null when the service does not run; [userPaused] and [queued] (books of the user in
+     * the queue) tell the state of a queue nothing runs from.
+     */
+    fun summary(
+      progress: DownloadProgress?,
+      userPaused: Boolean = false,
+      queued: Int = 0,
+    ): Summary {
+      val state = progress?.state
+      val count = { context.resources.getQuantityString(R.plurals.qol_download_queued_books, queued, queued) }
+
+      return when {
+        userPaused -> {
+          Summary(context.getString(R.string.qol_download_user_paused_title), count(), null)
+        }
+
         state is DownloadProgress.State.Paused -> {
-          title = context.getString(R.string.qol_download_paused_title)
-          text = context.getString(pausedText(state.reason))
+          val title = context.getString(R.string.qol_download_paused_title)
+          Summary(title, context.getString(pausedText(state.reason)), progress.percent, heading = bookHeading(progress) ?: title)
+        }
+
+        state == DownloadProgress.State.Waiting -> {
+          Summary(context.getString(R.string.qol_download_stopped_title), count(), null)
+        }
+
+        progress == null && queued > 0 -> {
+          Summary(context.getString(R.string.qol_download_queued_title), count(), null)
         }
 
         progress == null || (progress.bookCount == 0 && progress.title == null) -> {
-          title = context.getString(R.string.qol_download_starting)
-          text = null
+          Summary(context.getString(R.string.qol_download_starting), null, null)
         }
 
         // only the automatic download of the playing book: a service of the player, not a book of the queue
         progress.bookCount == 0 -> {
-          title = context.getString(R.string.qol_download_chapters_title, progress.title)
-          text = progress.bytesPerSecond?.let(::speed)
+          Summary(context.getString(R.string.qol_download_chapters_title, progress.title), progress.bytesPerSecond?.let(::speed), null)
         }
 
         else -> {
-          title = context.getString(R.string.qol_download_progress_title, progress.bookIndex, progress.bookCount)
-          text = progressText(progress)
+          Summary(
+            context.getString(R.string.qol_download_progress_title, progress.bookIndex, progress.bookCount),
+            progressText(progress),
+            progress.percent,
+            heading =
+              bookHeading(progress) ?: context.getString(R.string.qol_download_progress_title, progress.bookIndex, progress.bookCount),
+            details = figures(progress).ifEmpty { null },
+          )
         }
       }
+    }
+
+    /** The notification of a running or paused download; [progress] null before the tracker knows anything. */
+    fun progress(progress: DownloadProgress?): Notification {
+      val (title, text) = summary(progress)
 
       val percent = progress?.percent?.takeIf { progress.bookCount > 0 }
+      // the automatic download alone is the player's: nothing of the queue to pause or cancel
+      val queueRuns = progress == null || progress.bookCount > 0
 
       return builder()
         .setContentTitle(title)
         .apply { text?.let { setContentText(it).setStyle(Notification.BigTextStyle().bigText(it)) } }
-        .setOngoing(true)
+        .setContentIntent(openQueue())
+        .apply {
+          if (queueRuns) {
+            addAction(action(R.string.qol_download_action_pause, actionIntent(DownloadActionReceiver.ACTION_PAUSE)))
+            addAction(action(R.string.qol_download_action_cancel, actionIntent(DownloadActionReceiver.ACTION_CANCEL_ALL)))
+          }
+        }.setOngoing(true)
         // one notification updated in place: it alerts, and a screen reader announces it, only when first posted
         .setOnlyAlertOnce(true)
         .setShowWhen(false)
@@ -80,24 +129,58 @@ class DownloadNotices
           else -> R.string.qol_download_stopped_waited
         }
 
-      post(finished(R.string.qol_download_stopped_title, text))
+      val notice =
+        finished(R.string.qol_download_stopped_title, text)
+          .apply { if (reason != StopReason.UNAUTHORIZED) addContinue() }
+          .build()
+
+      post(notice)
     }
 
-    fun ready() = post(finished(R.string.qol_download_ready_title, R.string.qol_download_ready_text))
+    /** The user paused the queue and nothing of it runs. */
+    fun userPaused() {
+      val notice =
+        builder()
+          .setContentTitle(context.getString(R.string.qol_download_user_paused_title))
+          .setContentIntent(openQueue())
+          .addContinue()
+          .addAction(action(R.string.qol_download_action_cancel, actionIntent(DownloadActionReceiver.ACTION_CANCEL_ALL)))
+          .build()
+
+      post(notice)
+    }
+
+    fun cancel() = manager.cancel(NOTIFICATION_ID)
+
+    fun ready() = post(finished(R.string.qol_download_ready_title, R.string.qol_download_ready_text).build())
 
     /** Some books of the run were not downloaded. */
     fun failed() =
-      post(finished(R.string.notification_content_caching_error_title, R.string.notification_content_caching_error_description))
+      post(
+        finished(R.string.notification_content_caching_error_title, R.string.notification_content_caching_error_description)
+          .build(),
+      )
 
     // "Title — 120 MB of 1.2 GB, 2.5 MB/s"
-    private fun progressText(progress: DownloadProgress): String? {
+    // "Book 2 of 5: Title"
+    private fun bookHeading(progress: DownloadProgress): String? =
+      progress.title
+        ?.takeIf { progress.bookCount > 0 }
+        ?.let { context.getString(R.string.qol_downloads_summary_book, progress.bookIndex, progress.bookCount, it) }
+
+    // "120 MB of 1.2 GB, 2.5 MB/s"
+    private fun figures(progress: DownloadProgress): String {
       val bytes =
         when (val total = progress.totalBytes) {
           null -> progress.doneBytes.takeIf { it > 0 }?.let(::size)
           else -> context.getString(R.string.qol_download_progress_bytes, size(progress.doneBytes), size(total))
         }
 
-      val figures = listOfNotNull(bytes, progress.bytesPerSecond?.let(::speed)).joinToString(", ")
+      return listOfNotNull(bytes, progress.bytesPerSecond?.let(::speed)).joinToString(", ")
+    }
+
+    private fun progressText(progress: DownloadProgress): String? {
+      val figures = figures(progress)
 
       return when {
         progress.title == null -> figures.ifEmpty { null }
@@ -106,7 +189,7 @@ class DownloadNotices
       }
     }
 
-    private fun size(bytes: Long) = Formatter.formatShortFileSize(context, bytes)
+    fun size(bytes: Long) = Formatter.formatShortFileSize(context, bytes)
 
     private fun speed(bytesPerSecond: Long) = context.getString(R.string.qol_download_speed, size(bytesPerSecond))
 
@@ -126,14 +209,43 @@ class DownloadNotices
     private fun finished(
       title: Int,
       text: Int,
-    ): Notification =
+    ): Notification.Builder =
       builder()
         .setContentTitle(context.getString(title))
         .setContentText(context.getString(text))
         .setStyle(Notification.BigTextStyle().bigText(context.getString(text)))
         .setAutoCancel(true)
         .apply { openApp()?.let(::setContentIntent) }
-        .build()
+
+    // a foreground service may start from a notification action
+    private fun Notification.Builder.addContinue(): Notification.Builder {
+      val intent =
+        Intent(context, ContentCachingService::class.java).setAction(ContentCachingService.CONTINUE_QUEUE_ACTION)
+      val pending =
+        PendingIntent.getForegroundService(context, 0, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+      return addAction(action(R.string.qol_download_action_continue, pending))
+    }
+
+    private fun action(
+      title: Int,
+      intent: PendingIntent,
+    ) = Notification.Action.Builder(null, context.getString(title), intent).build()
+
+    private fun actionIntent(action: String): PendingIntent =
+      PendingIntent.getBroadcast(
+        context,
+        action.hashCode(),
+        Intent(context, DownloadActionReceiver::class.java).setAction(action),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+      )
+
+    private fun openQueue(): PendingIntent =
+      PendingIntent.getActivity(
+        context,
+        OPEN_QUEUE_REQUEST,
+        DownloadsTab.queueIntent(context),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+      )
 
     private fun openApp(): PendingIntent? =
       context.packageManager
@@ -173,5 +285,6 @@ class DownloadNotices
     private companion object {
       const val CHANNEL_ID = "qol_downloads"
       const val UPSTREAM_CHANNEL_ID = "caching_channel"
+      const val OPEN_QUEUE_REQUEST = 0x510302
     }
   }

@@ -37,7 +37,8 @@ class DownloadQueueResume
     }
 
     private fun resume() {
-      if (queue.entries.value.isEmpty()) return
+      // a queue the user paused waits for Continue; automatic downloads in it go on
+      if (queue.entries.value.none { it.auto || queue.paused.value.not() }) return
 
       Timber.d("Resuming ${queue.entries.value.size} queued downloads")
 

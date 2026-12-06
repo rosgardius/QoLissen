@@ -219,4 +219,21 @@ class DownloadTrackerTest {
     assertEquals(DownloadProgress.State.Waiting, progress.state)
     assertNull(progress.bytesPerSecond)
   }
+
+  @Test
+  fun `the current book and its bytes are known`() {
+    book("a", 100)
+    book("b", 300)
+    tracker.started("a", "Title a", 100)
+    tracker.received("a", 40)
+
+    assertEquals("a", progress.itemId)
+    assertEquals(40, progress.bookDoneBytes)
+    assertEquals(100, progress.bookTotalBytes)
+
+    tracker.completed("a")
+    assertEquals("b", progress.itemId)
+    assertEquals(0, progress.bookDoneBytes)
+    assertEquals(300, progress.bookTotalBytes)
+  }
 }

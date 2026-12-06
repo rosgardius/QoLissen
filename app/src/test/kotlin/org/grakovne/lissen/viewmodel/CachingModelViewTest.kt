@@ -2,6 +2,8 @@ package org.grakovne.lissen.viewmodel
 
 import android.content.Context
 import android.content.Intent
+import io.github.rosgardius.qolissen.downloads.DownloadControl
+import io.github.rosgardius.qolissen.downloads.DownloadQueue
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -14,6 +16,7 @@ import io.mockk.verify
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -64,6 +67,11 @@ class CachingModelViewTest {
   private val cachedCoverProvider = mockk<CachedCoverProvider>(relaxed = true)
   private val groupCoverProvider = mockk<GroupCoverProvider>(relaxed = true)
   private val mediaProvider = mockk<LissenMediaProvider>(relaxed = true)
+  private val downloadQueue =
+    mockk<DownloadQueue>(relaxed = true) {
+      every { entries } returns MutableStateFlow(emptyList())
+      every { userEntries() } returns emptyList()
+    }
 
   private val statusFlow = MutableSharedFlow<Pair<String, CacheState>>(replay = 1)
 
@@ -87,6 +95,16 @@ class CachingModelViewTest {
         cachedCoverProvider,
         groupCoverProvider,
         mediaProvider,
+        DownloadControl(
+          context,
+          downloadQueue,
+          cachingSessionRegistry,
+          contentCachingProgress,
+          mockk(relaxed = true),
+          mockk(relaxed = true),
+          mockk(relaxed = true),
+          mockk(relaxed = true),
+        ).apply { io = testDispatcher },
       )
   }
 

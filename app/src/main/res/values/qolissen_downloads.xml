@@ -17,4 +17,55 @@
   <string name="qol_download_stopped_no_space">Not enough storage. Free some space and tap to continue</string>
   <string name="qol_download_ready_title">The download can continue</string>
   <string name="qol_download_ready_text">The server is reachable again. Tap to continue</string>
+  <string name="qol_download_action_pause">Pause</string>
+  <string name="qol_download_action_continue">Continue</string>
+  <string name="qol_download_action_cancel">Cancel</string>
+  <string name="qol_download_user_paused_title">Downloads paused</string>
+  <string name="qol_download_queued_title">Waiting to download</string>
+  <plurals name="qol_download_queued_books">
+    <item quantity="one">%1$d book in the queue</item>
+    <item quantity="other">%1$d books in the queue</item>
+  </plurals>
+  <string name="qol_downloads_title">Downloads</string>
+  <string name="qol_downloads_tab_queue">Queue</string>
+  <string name="qol_downloads_tab_downloaded">Downloaded</string>
+  <string name="qol_downloads_queue_empty">Nothing is downloading</string>
+  <string name="qol_downloads_downloaded_empty">No downloaded books</string>
+  <string name="qol_downloads_cancel_all">Cancel all</string>
+  <string name="qol_downloads_cancel_all_question">Cancel all downloads?</string>
+  <string name="qol_downloads_cancel_all_text">Chapters already downloaded stay.</string>
+  <string name="qol_downloads_no">No</string>
+  <string name="qol_downloads_state_running">Downloading</string>
+  <string name="qol_downloads_state_running_bytes">Downloading: %1$s</string>
+  <string name="qol_downloads_state_queued">Queued</string>
+  <string name="qol_downloads_state_paused">Paused</string>
+  <string name="qol_downloads_state_stopped">Stopped</string>
+  <string name="qol_downloads_cancel_book">Cancel</string>
+  <plurals name="qol_downloads_chapters_of">
+    <item quantity="one">%1$d of %2$d chapter</item>
+    <item quantity="other">%1$d of %2$d chapters</item>
+  </plurals>
+  <string name="qol_downloads_download_rest">Download the rest</string>
+  <string name="qol_downloads_in_queue">In the queue</string>
+  <string name="qol_downloads_delete">Delete</string>
+  <string name="qol_downloads_delete_chapter">Delete the chapter</string>
+  <string name="qol_downloads_expanded">Expanded</string>
+  <string name="qol_downloads_collapsed">Collapsed</string>
+  <string name="qol_downloads_banner_percent">%1$s, %2$d%%</string>
+  <string name="qol_downloads_toast_continued">Downloads continue</string>
+  <string name="qol_downloads_toast_cancelled">Download cancelled</string>
+  <string name="qol_downloads_toast_cancelled_all">Downloads cancelled</string>
+  <string name="qol_downloads_toast_queued">The book is in the download queue</string>
+  <string name="qol_downloads_toast_deleted">The book is deleted</string>
+  <string name="qol_downloads_toast_chapter_deleted">The chapter is deleted</string>
+  <string name="qol_downloads_summary_book">Book %1$d of %2$d — %3$s</string>
+  <string name="qol_downloads_delete_all">Delete all</string>
+  <string name="qol_downloads_delete_all_question">Delete all downloaded books?</string>
+  <string name="qol_downloads_delete_all_text">%1$s will be freed.</string>
+  <string name="qol_downloads_delete_all_text_queue">%1$s will be freed. Queued downloads are cancelled too.</string>
+  <string name="qol_downloads_toast_deleted_all">Downloads are deleted</string>
+  <plurals name="qol_downloads_total">
+    <item quantity="one">%1$d book, %2$s</item>
+    <item quantity="other">%1$d books, %2$s</item>
+  </plurals>
 </resources>

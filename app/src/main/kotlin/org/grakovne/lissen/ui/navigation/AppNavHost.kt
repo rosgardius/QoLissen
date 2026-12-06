@@ -19,6 +19,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import coil3.ImageLoader
+import io.github.rosgardius.qolissen.downloads.ui.DownloadsScreen
 import io.github.rosgardius.qolissen.groups.groupScreen
 import org.grakovne.lissen.common.NetworkService
 import org.grakovne.lissen.persistence.preferences.PlaybackPreferences
@@ -37,7 +38,6 @@ import org.grakovne.lissen.ui.screens.settings.advanced.PlaybackPreferencesScree
 import org.grakovne.lissen.ui.screens.settings.advanced.SeekSettingsScreen
 import org.grakovne.lissen.ui.screens.settings.advanced.SleepTimerSettingsScreen
 import org.grakovne.lissen.ui.screens.settings.advanced.cache.CacheSettingsScreen
-import org.grakovne.lissen.ui.screens.settings.advanced.cache.CachedItemsSettingsScreen
 
 private val enterTransition: EnterTransition =
   slideInHorizontally(initialOffsetX = { it }, animationSpec = tween()) +
@@ -102,7 +102,8 @@ fun AppNavHost(
       predictivePopExitTransition = { _ -> popExitTransition },
     ) {
       composable(route = ROUTE_SETTINGS_CACHED_ITEMS) {
-        CachedItemsSettingsScreen(
+        // QoLissen: the download queue and the downloaded books
+        DownloadsScreen(
           onBack = navigationService::goBack,
           imageLoader = imageLoader,
         )

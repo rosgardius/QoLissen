@@ -176,6 +176,11 @@ class GroupViewModel
                 libraryType = LibraryType.LIBRARY,
                 sequential = true,
                 seriesId = ref.id,
+                title =
+                  current.items
+                    .firstOrNull { it.book.id == bookId }
+                    ?.book
+                    ?.title,
               ),
             )
           }

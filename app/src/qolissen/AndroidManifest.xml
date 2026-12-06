@@ -51,6 +51,10 @@
             android:exported="false" />
 
         <receiver
+            android:name="io.github.rosgardius.qolissen.downloads.DownloadActionReceiver"
+            android:exported="false" />
+
+        <receiver
             android:name="io.github.rosgardius.qolissen.update.PackageReplacedReceiver"
             android:exported="true">
             <intent-filter>

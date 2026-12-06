@@ -10,6 +10,7 @@ import androidx.paging.PagingData
 import androidx.paging.cachedIn
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import io.github.rosgardius.qolissen.downloads.DownloadControl
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -55,6 +56,7 @@ class CachingModelView
     private val cachedCoverProvider: CachedCoverProvider,
     private val groupCoverProvider: GroupCoverProvider,
     private val mediaProvider: LissenMediaProvider,
+    private val downloadControl: DownloadControl,
   ) : ViewModel() {
     private val _totalCount = MutableStateFlow(0)
     val totalCount: StateFlow<Int> = _totalCount.asStateFlow()
@@ -110,6 +112,7 @@ class CachingModelView
           options = option,
           currentPosition = currentPosition,
           libraryType = mediaItem.libraryType,
+          title = mediaItem.title,
         )
 
       enqueue(task)
@@ -141,6 +144,7 @@ class CachingModelView
               }
 
               val ordered = books.sortedBySeriesPosition(series.name).map { it.id }.distinct()
+              val titles = books.associate { it.id to it.title }
               val finished = localCacheRepository.fetchFinishedBookIds(ordered)
 
               val queued =
@@ -159,6 +163,7 @@ class CachingModelView
                     libraryType = mediaItem.libraryType,
                     sequential = true,
                     seriesId = seriesId,
+                    title = titles[bookId],
                   ),
                 )
               }
@@ -197,11 +202,8 @@ class CachingModelView
     fun stopCaching(item: DetailedItem) {
       Timber.d("User action: stopCaching ${item.id}")
 
-      val stopped = cachingSessionRegistry.cancelGroupOf(item.id)
-
-      viewModelScope.launch {
-        stopped.forEach { contentCachingProgress.emit(it, CacheState(CacheStatus.Idle)) }
-      }
+      // QoLissen: also drops the queue entries of a stopped service and the parts of files
+      viewModelScope.launch { downloadControl.cancelGroupOf(item.id) }
     }
 
     suspend fun dropCache(

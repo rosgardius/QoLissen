@@ -159,4 +159,49 @@ class DownloadQueueTest {
   fun `an unknown option is not restored`() {
     assertNull(task("a").toQueued().copy(option = "from_the_future").toTask())
   }
+
+  @Test
+  fun `a pause and the titles outlive the process`() {
+    val queue = queue()
+    queue.put(task("a").copy(title = "Book A"))
+    queue.setPaused(true)
+
+    val restored = queue()
+
+    assertTrue(restored.paused.value)
+    assertEquals(
+      "Book A",
+      restored.entries.value
+        .single()
+        .title,
+    )
+  }
+
+  @Test
+  fun `a file of an older version is not paused`() {
+    file.writeText("""{"version":1,"entries":[]}""")
+
+    assertFalse(queue().paused.value)
+  }
+
+  @Test
+  fun `the entries of cancelled books go, whatever request they came from`() {
+    val queue = queue()
+    queue.put(task("a"))
+    queue.put(task("b", auto = true))
+    queue.put(task("c"))
+
+    queue.removeItems(listOf("a", "b"))
+
+    assertEquals(listOf("c"), queue().ids())
+  }
+
+  @Test
+  fun `the books of the user leave out the automatic downloads`() {
+    val queue = queue()
+    queue.put(task("a", auto = true))
+    queue.put(task("b"))
+
+    assertEquals(listOf("b"), queue.userEntries().map { it.itemId })
+  }
 }
