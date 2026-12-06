@@ -1,6 +1,8 @@
 package org.grakovne.lissen.content.cache.persistent
 
 import android.content.Context
+import io.github.rosgardius.qolissen.downloads.DownloadQueue
+import io.github.rosgardius.qolissen.downloads.DownloadRun
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -29,6 +31,7 @@ class ContentCachingManagerTest {
   private val registry = mockk<CachingSessionRegistry>(relaxed = true)
   private val progress = mockk<ContentCachingProgress>(relaxed = true)
   private val context = mockk<Context>(relaxed = true)
+  private val downloadQueue = mockk<DownloadQueue>(relaxed = true)
 
   private lateinit var manager: ContentCachingManager
 
@@ -42,6 +45,8 @@ class ContentCachingManagerTest {
         properties = properties,
         registry = registry,
         progress = progress,
+        downloadQueue = downloadQueue,
+        downloadRun = DownloadRun(),
       )
   }
 
@@ -180,6 +185,7 @@ class ContentCachingManagerTest {
       coVerify { progress.emit("b1", CacheState(CacheStatus.Idle)) }
       coVerify { progress.emit("b2", CacheState(CacheStatus.Idle)) }
       coVerify { bookRepository.dropCache() }
+      verify { downloadQueue.clear() }
       assertFalse(storage.exists())
     }
   }

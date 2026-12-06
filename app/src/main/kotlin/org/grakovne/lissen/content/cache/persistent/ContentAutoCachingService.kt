@@ -114,6 +114,7 @@ class ContentAutoCachingService
             options = playbackCacheOption,
             currentPosition = currentTotalPosition,
             libraryType = playingItemLibraryType,
+            auto = true,
           )
 
         val intent =

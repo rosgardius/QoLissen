@@ -4,3 +4,4 @@
 - Speed change by WSOLA: QoLissen can change the playback speed with the WSOLA algorithm instead of Sonic. Use it if you hear distortion in the music of books and podcasts. Turn it on in Settings → Playback
 ## Changed
 - The update download shows its progress in steps of 1 % every half second instead of 5 %
+- Downloads wait in one queue and go one book at a time; a queue left when the app was closed continues the next time it is opened

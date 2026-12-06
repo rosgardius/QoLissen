@@ -3,6 +3,8 @@ package org.grakovne.lissen.content.cache.persistent
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.rosgardius.qolissen.covers.CoverImages
+import io.github.rosgardius.qolissen.downloads.DownloadQueue
+import io.github.rosgardius.qolissen.downloads.DownloadRun
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.withContext
@@ -34,6 +36,8 @@ class ContentCachingManager
     private val properties: OfflineBookStorageProperties,
     private val registry: CachingSessionRegistry,
     private val progress: ContentCachingProgress,
+    private val downloadQueue: DownloadQueue,
+    private val downloadRun: DownloadRun,
   ) {
     fun cacheMediaItem(
       mediaItem: DetailedItem,
@@ -136,6 +140,8 @@ class ContentCachingManager
 
     suspend fun dropAllCache() {
       Timber.d("Dropping all cache")
+
+      downloadQueue.clear()
 
       registry
         .cancelAll()
@@ -260,7 +266,7 @@ class ContentCachingManager
       channel: MediaChannel,
     ): CacheState =
       withContext(Dispatchers.IO) {
-        book.authors.forEach { author ->
+        book.authors.filter { downloadRun.claimAuthor(it.id) }.forEach { author ->
           channel
             .fetchAuthorCover(author.id)
             .fold(
@@ -289,18 +295,22 @@ class ContentCachingManager
         .cacheBook(book, fetchedChapters, emptyList())
         .let { CacheState(CacheStatus.Completed) }
 
-    private suspend fun cacheLibraries(channel: MediaChannel): CacheState =
-      channel
+    private suspend fun cacheLibraries(channel: MediaChannel): CacheState {
+      if (downloadRun.librariesCached) return CacheState(CacheStatus.Completed)
+
+      return channel
         .fetchLibraries()
         .foldAsync(
           onSuccess = {
             libraryRepository.cacheLibraries(it)
+            downloadRun.librariesCached = true
             CacheState(CacheStatus.Completed)
           },
           onFailure = {
             CacheState(CacheStatus.Error)
           },
         )
+    }
 
     private fun findRequestedFiles(
       book: DetailedItem,

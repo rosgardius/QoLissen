@@ -9,6 +9,10 @@ import androidx.core.app.ServiceCompat
 import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.lifecycleScope
 import dagger.hilt.android.AndroidEntryPoint
+import io.github.rosgardius.qolissen.downloads.DownloadQueue
+import io.github.rosgardius.qolissen.downloads.DownloadRun
+import io.github.rosgardius.qolissen.downloads.QueuedDownload
+import io.github.rosgardius.qolissen.downloads.toTask
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.catch
@@ -24,6 +28,7 @@ import org.grakovne.lissen.domain.ContentCachingTask
 import org.grakovne.lissen.domain.DetailedItem
 import timber.log.Timber
 import java.io.Serializable
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -43,11 +48,22 @@ class ContentCachingService : LifecycleService() {
   @Inject
   lateinit var registry: CachingSessionRegistry
 
+  @Inject
+  lateinit var downloadQueue: DownloadQueue
+
+  @Inject
+  lateinit var downloadRun: DownloadRun
+
   @Volatile
   private var stopping = false
 
-  // sequential tasks (a whole series) take turns, so a long series is fetched one book at a time
+  // QoLissen: queued books take turns, one at a time; automatic downloads of the playing book take turns of their own
   private val sequentialLock = Mutex()
+  private val autoLock = Mutex()
+
+  // QoLissen: queue entries of the books scheduled here, and those to keep because the service was torn down under them
+  private val entryKeys = ConcurrentHashMap<String, String>()
+  private val keptKeys = ConcurrentHashMap.newKeySet<String>()
 
   override fun onStartCommand(
     intent: Intent?,
@@ -59,8 +75,19 @@ class ContentCachingService : LifecycleService() {
     stopping = false
 
     when {
-      startForegroundWithProgress().not() -> rejectStart(intent)
-      action == CACHE_ITEM_ACTION -> cacheItem(intent)
+      startForegroundWithProgress().not() -> {
+        rejectStart(intent)
+      }
+
+      action == CACHE_ITEM_ACTION -> {
+        resumeQueue()
+        cacheItem(intent)
+      }
+
+      action == RESUME_QUEUE_ACTION -> {
+        resumeQueue()
+        if (registry.inProgress().not()) finish()
+      }
     }
 
     return super.onStartCommand(intent, flags, startId)
@@ -86,6 +113,7 @@ class ContentCachingService : LifecycleService() {
 
   private fun abortCaching(rejectedItemId: String? = null) {
     stopping = true
+    keepScheduledEntries()
 
     val interrupted = (registry.drainAll() + listOfNotNull(rejectedItemId)).distinct()
 
@@ -110,13 +138,43 @@ class ContentCachingService : LifecycleService() {
       return
     }
 
+    val entry = downloadQueue.put(task)
+
+    if (entry == null) {
+      Timber.d("Skipping automatic caching of ${task.itemId}: the book is already queued")
+
+      if (registry.inProgress().not()) {
+        finish()
+      }
+      return
+    }
+
+    schedule(task, entry)
+  }
+
+  // QoLissen: queued books the registry does not know of were left by a process that is gone
+  private fun resumeQueue() {
+    downloadQueue.entries.value
+      .filterNot { registry.isScheduled(it.itemId) }
+      .forEach { entry ->
+        when (val task = entry.toTask()) {
+          null -> downloadQueue.remove(entry.key)
+          else -> schedule(task, entry)
+        }
+      }
+  }
+
+  private fun schedule(
+    task: ContentCachingTask,
+    entry: QueuedDownload,
+  ) {
     Timber.d("Starting caching for ${task.itemId}: option=${task.options}")
 
     val job =
       lifecycleScope.launch(start = CoroutineStart.LAZY) {
-        when (task.sequential) {
-          true -> sequentialLock.withLock { fetchAndCache(task) }
-          false -> fetchAndCache(task)
+        when (task.auto) {
+          true -> autoLock.withLock { fetchAndCache(task) }
+          false -> sequentialLock.withLock { fetchAndCache(task) }
         }
       }
 
@@ -125,7 +183,14 @@ class ContentCachingService : LifecycleService() {
     // a queued sequential task has no progress of its own yet, so the sheet would hide its stop control
     lifecycleScope.launch { cacheProgressBus.emit(task.itemId, CacheState(CacheStatus.Caching)) }
 
+    entryKeys[task.itemId] = entry.key
+
     job.invokeOnCompletion {
+      // a torn down service leaves the book queued for the next run; a finished or cancelled one leaves the queue
+      if (keptKeys.contains(entry.key).not()) {
+        downloadQueue.remove(entry.key)
+      }
+
       if (stopping.not() && registry.inProgress().not()) {
         finish()
       }
@@ -188,6 +253,9 @@ class ContentCachingService : LifecycleService() {
   }
 
   override fun onDestroy() {
+    stopping = true
+    keepScheduledEntries()
+    downloadRun.reset()
     val leftovers = registry.drainAll()
 
     if (leftovers.isNotEmpty()) {
@@ -197,7 +265,17 @@ class ContentCachingService : LifecycleService() {
     super.onDestroy()
   }
 
+  // a book the user cancelled is no longer scheduled, though its coroutine may still be winding down
+  private fun keepScheduledEntries() {
+    entryKeys
+      .filterKeys { registry.isScheduled(it) }
+      .values
+      .let { keptKeys.addAll(it) }
+  }
+
   private fun finish(errored: Boolean = registry.hasErrors()) {
+    downloadRun.reset()
+
     when (errored) {
       true -> {
         notificationService.updateErrorNotification()
@@ -218,6 +296,8 @@ class ContentCachingService : LifecycleService() {
     const val CACHE_ITEM_ACTION = "org.grakovne.lissen.CACHE_ITEM_ACTION"
 
     const val CACHING_TASK_EXTRA = "CACHING_TASK_EXTRA"
+
+    const val RESUME_QUEUE_ACTION = "io.github.rosgardius.qolissen.RESUME_DOWNLOAD_QUEUE"
 
     fun requestStart(
       context: Context,

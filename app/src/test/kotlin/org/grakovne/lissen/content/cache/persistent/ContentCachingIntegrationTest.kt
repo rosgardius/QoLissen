@@ -3,6 +3,7 @@ package org.grakovne.lissen.content.cache.persistent
 import android.content.Context
 import android.net.Uri
 import com.squareup.moshi.Moshi
+import io.github.rosgardius.qolissen.downloads.DownloadRun
 import io.mockk.Runs
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -15,6 +16,7 @@ import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
+import mockwebserver3.QueueDispatcher
 import okhttp3.OkHttpClient
 import org.grakovne.lissen.channel.audiobookshelf.AudiobookshelfHostProvider
 import org.grakovne.lissen.channel.audiobookshelf.Host
@@ -47,6 +49,7 @@ import org.grakovne.lissen.channel.audiobookshelf.library.converter.LibrarySearc
 import org.grakovne.lissen.content.cache.persistent.api.CachedBookRepository
 import org.grakovne.lissen.content.cache.persistent.api.CachedLibraryRepository
 import org.grakovne.lissen.domain.AllItemsDownloadOption
+import org.grakovne.lissen.domain.BookAuthor
 import org.grakovne.lissen.domain.BookFile
 import org.grakovne.lissen.domain.CacheStatus
 import org.grakovne.lissen.domain.DetailedItem
@@ -91,6 +94,7 @@ class ContentCachingIntegrationTest {
   private lateinit var properties: OfflineBookStorageProperties
   private lateinit var channel: LibraryAudiobookshelfChannel
   private lateinit var manager: ContentCachingManager
+  private val downloadRun = DownloadRun()
 
   private val chapters =
     listOf(
@@ -205,6 +209,8 @@ class ContentCachingIntegrationTest {
         properties = properties,
         registry = CachingSessionRegistry(),
         progress = ContentCachingProgress(),
+        downloadQueue = mockk(relaxed = true),
+        downloadRun = downloadRun,
       )
   }
 
@@ -239,6 +245,43 @@ class ContentCachingIntegrationTest {
 
       coVerify { bookRepository.cacheBook(book, chapters, emptyList()) }
       coVerify { libraryRepository.cacheLibraries(listOf(Library("lib1", "Audio", LibraryType.LIBRARY))) }
+    }
+
+  @Test
+  fun `fetches the library list and author images once per run`() =
+    runBlocking {
+      // an unexpected request gets a 404 instead of waiting for a response forever
+      (server.dispatcher as QueueDispatcher).setFailFast(true)
+      val authored = book.copy(authors = listOf(BookAuthor("a1", "Author")))
+      coEvery { bookRepository.fetchBook(any()) } returns null
+      server.enqueue(audio("bytes-f0"))
+      server.enqueue(audio("bytes-f1"))
+      server.enqueue(notFound())
+      server.enqueue(notFound())
+      server.enqueue(libraries())
+      server.enqueue(audio("bytes-f0"))
+      server.enqueue(audio("bytes-f1"))
+      server.enqueue(notFound())
+
+      manager.cacheMediaItem(authored, AllItemsDownloadOption, channel, 0.0).toList()
+      val second = manager.cacheMediaItem(authored.copy(id = "book2"), AllItemsDownloadOption, channel, 0.0).toList()
+
+      assertEquals(CacheState(CacheStatus.Completed), second.last())
+      val paths = List(server.requestCount) { server.takeRequest().url.encodedPath }
+      assertEquals(1, paths.count { it == "/api/libraries" })
+      assertEquals(1, paths.count { it.startsWith("/api/authors/") })
+      assertEquals(8, paths.size)
+
+      downloadRun.reset()
+      server.enqueue(audio("bytes-f0"))
+      server.enqueue(audio("bytes-f1"))
+      server.enqueue(notFound())
+      server.enqueue(notFound())
+      server.enqueue(libraries())
+
+      manager.cacheMediaItem(authored.copy(id = "book3"), AllItemsDownloadOption, channel, 0.0).toList()
+
+      assertEquals(13, server.requestCount)
     }
 
   @Test

@@ -11,4 +11,5 @@ data class ContentCachingTask(
   val libraryType: LibraryType? = null,
   val sequential: Boolean = false,
   val seriesId: String? = null,
+  val auto: Boolean = false, // QoLissen: automatic download of the playing book, runs beside the queue
 ) : Serializable
