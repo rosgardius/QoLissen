@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- QoLissen: speed change by WSOLA. Translated to Russian only; other languages fall back to English. -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <string name="qol_smooth_speed_title">Use an alternative speed algorithm</string>
+    <string name="qol_smooth_speed_description">Change the speed with the WSOLA algorithm instead of the built-in Sonic: removes distortion in the music of books and podcasts</string>
+</resources>

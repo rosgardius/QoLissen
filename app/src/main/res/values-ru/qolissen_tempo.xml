@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="qol_smooth_speed_title">Использовать альтернативный алгоритм изменения скорости</string>
+    <string name="qol_smooth_speed_description">Менять скорость аудио алгоритмом WSOLA вместо встроенного Sonic: убирает искажения в музыкальных фрагментах книг и подкастов</string>
+</resources>

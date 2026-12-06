@@ -11,7 +11,6 @@ import androidx.media3.database.StandaloneDatabaseProvider
 import androidx.media3.datasource.cache.Cache
 import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
 import androidx.media3.datasource.cache.SimpleCache
-import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
@@ -20,6 +19,8 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import io.github.rosgardius.qolissen.tempo.TempoRenderersFactory
+import io.github.rosgardius.qolissen.tempo.followSmoothSpeed
 import org.grakovne.lissen.R
 import org.grakovne.lissen.channel.audiobookshelf.common.api.RequestHeadersProvider
 import org.grakovne.lissen.common.AudioFocusLossPolicy
@@ -72,7 +73,7 @@ object MediaModule {
     val renderersFactory =
       when (playbackPreferences.getSoftwareCodecsEnabled()) {
         true -> SoftwareCodecRendersFactory(context)
-        false -> DefaultRenderersFactory(context)
+        false -> TempoRenderersFactory(context)
       }
 
     val player =
@@ -109,6 +110,7 @@ object MediaModule {
         ).build()
 
     player.addAnalyticsListener(mediaCodecListener(context))
+    followSmoothSpeed(player)
     return player
   }
 

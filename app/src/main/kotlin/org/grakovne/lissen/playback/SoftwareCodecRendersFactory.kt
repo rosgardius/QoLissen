@@ -4,16 +4,16 @@ import android.content.Context
 import android.os.Handler
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.decoder.ffmpeg.FfmpegAudioRenderer
-import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.Renderer
 import androidx.media3.exoplayer.audio.AudioRendererEventListener
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
+import io.github.rosgardius.qolissen.tempo.TempoRenderersFactory
 
 @UnstableApi
 class SoftwareCodecRendersFactory(
   context: Context,
-) : DefaultRenderersFactory(context) {
+) : TempoRenderersFactory(context) {
   init {
     setExtensionRendererMode(EXTENSION_RENDERER_MODE_PREFER)
   }
