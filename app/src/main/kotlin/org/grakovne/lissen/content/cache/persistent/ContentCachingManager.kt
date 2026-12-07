@@ -3,6 +3,7 @@ package org.grakovne.lissen.content.cache.persistent
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.rosgardius.qolissen.covers.CoverImages
+import io.github.rosgardius.qolissen.downloads.BookBytes
 import io.github.rosgardius.qolissen.downloads.DownloadPause
 import io.github.rosgardius.qolissen.downloads.DownloadQueue
 import io.github.rosgardius.qolissen.downloads.DownloadRun
@@ -70,9 +71,9 @@ class ContentCachingManager
 
       val requestedFiles = findRequestedFiles(mediaItem, cachingChapters)
 
-      // QoLissen: the tracker learns what the book fetches now; a book that does not fit stops the queue
+      // QoLissen: the tracker learns what the book takes; a book that does not fit stops the queue
       val missing = missingBytes(mediaItem.id, requestedFiles)
-      tracker.started(mediaItem.id, mediaItem.title, missing)
+      tracker.started(mediaItem.id, mediaItem.title, bookBytes(mediaItem, requestedChapters, missing))
 
       if (requestedFiles.isEmpty()) {
         emit(CacheState(CacheStatus.Completed))
@@ -171,14 +172,30 @@ class ContentCachingManager
       }
     }
 
-    /** QoLissen: the bytes a download of [item] still has to fetch, or null when a file has no known size. */
-    suspend fun missingBytes(
+    /** QoLissen: what a download of [item] takes, or null when a file has no known size. */
+    suspend fun bookBytes(
       item: DetailedItem,
       option: DownloadOption,
       position: Double,
-    ): Long? {
-      val chapters = missingChapters(item, calculateRequestedChapters(item, option, position))
-      return missingBytes(item.id, findRequestedFiles(item, chapters))
+    ): BookBytes? {
+      val requested = calculateRequestedChapters(item, option, position)
+      val missing = missingBytes(item.id, findRequestedFiles(item, missingChapters(item, requested)))
+      return bookBytes(item, requested, missing)
+    }
+
+    // the files of the chapters already cached count as on disk
+    private fun bookBytes(
+      item: DetailedItem,
+      requested: List<PlayingChapter>,
+      missing: Long?,
+    ): BookBytes? {
+      if (missing == null) return null
+
+      val sizes = findRequestedFiles(item, requested).map { it.size }
+      if (sizes.any { it == null }) return null
+
+      val whole = sizes.sumOf { it ?: 0 }
+      return BookBytes(onDisk = (whole - missing).coerceAtLeast(0), missing = missing)
     }
 
     private suspend fun missingBytes(

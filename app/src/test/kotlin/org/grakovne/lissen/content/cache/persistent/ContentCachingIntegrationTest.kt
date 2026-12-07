@@ -469,6 +469,33 @@ class ContentCachingIntegrationTest {
     }
 
   @Test
+  fun `a new run counts what an earlier one fetched`() =
+    runBlocking {
+      tracker.queued("book", "key")
+      coEvery { bookRepository.fetchBook("book") } returns null
+      server.enqueue(audio("bytes-f0"))
+      server.enqueue(notFound())
+      server.enqueue(MockResponse.Builder().code(503).build())
+
+      assertThrows<DownloadStopped> {
+        runBlocking { manager.cacheMediaItem(book, AllItemsDownloadOption, channel, 0.0).toList() }
+      }
+
+      // paused and continued: the run starts anew
+      tracker.reset()
+      tracker.queued("book", "key-2")
+      coEvery { bookRepository.fetchBook("book") } returns book.copy(chapters = chapters.map { it.copy(available = it.id == "c0") })
+      server.enqueue(audio("bytes-f1"))
+      server.enqueue(notFound())
+      server.enqueue(libraries())
+
+      manager.cacheMediaItem(book, AllItemsDownloadOption, channel, 0.0).toList()
+      tracker.tick()
+
+      assertEquals(16L to 16L, tracker.progress.value?.let { it.doneBytes to it.totalBytes })
+    }
+
+  @Test
   fun `files of a book go in parallel and each chapter is recorded when its file is done`() =
     runBlocking {
       slots.limit = 2

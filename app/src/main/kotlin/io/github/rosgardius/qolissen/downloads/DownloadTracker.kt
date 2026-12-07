@@ -15,6 +15,7 @@ data class DownloadProgress(
   val bookIndex: Int,
   val bookCount: Int,
   val title: String?,
+  /** Of the requested chapters of every book: what was on disk before the run, and what the run fetched. */
   val doneBytes: Long,
   /** Null while the size of some book is not known. */
   val totalBytes: Long?,
@@ -22,6 +23,7 @@ data class DownloadProgress(
   val bytesPerSecond: Long?,
   /** The book of the queue being fetched, or next to be; null when only the automatic download runs. */
   val itemId: String? = null,
+  /** The book counted whole, as [doneBytes] counts the queue. */
   val bookDoneBytes: Long = 0,
   /** Null while the size of the book is not known. */
   val bookTotalBytes: Long? = null,
@@ -44,10 +46,17 @@ data class DownloadProgress(
       }
 }
 
+/** What a download of a book takes: its requested chapters, the part of them already on disk and the rest. */
+data class BookBytes(
+  val onDisk: Long,
+  val missing: Long,
+)
+
 /**
- * The single source of download progress. A book's total is the bytes it still has to fetch, known from the
- * planner before its turn and narrowed when it starts. The percentage goes back only when books are added: a book that
- * ends, fails or is cancelled keeps the bytes it fetched as its total, so its unfetched rest leaves the sum.
+ * The single source of download progress. A book counts whole: the bytes of its requested chapters, the part on disk
+ * done from the start, known from the planner before its turn and measured anew when it starts. A retry only narrows
+ * the total. The percentage goes back only when books are added: a book that ends, fails or is cancelled keeps the
+ * bytes it has as its total, so its unfetched rest leaves the sum.
  */
 @Singleton
 class DownloadTracker internal constructor(
@@ -91,33 +100,40 @@ class DownloadTracker internal constructor(
     books[itemId] = Book(key, title = null)
   }
 
-  /** What the book will fetch, known before its turn. */
+  /** What the book will take, known before its turn. */
   fun sized(
     itemId: String,
     key: String,
     title: String,
-    bytes: Long?,
+    bytes: BookBytes?,
   ) = change {
     val book = books[itemId]?.takeIf { it.key == key && it.status == Status.QUEUED } ?: return@change
     book.title = title
-    book.total = bytes
+    book.done = bytes?.onDisk ?: 0
+    book.total = bytes?.let { it.onDisk + it.missing }
   }
 
   /**
-   * An attempt at the book began; [bytes] is what it still fetches, on top of what earlier attempts fetched, and may
-   * only narrow what was known.
+   * An attempt at the book began. The first one measures the book anew; a retry adds what it still fetches to what the
+   * book has, and may only narrow what was known.
    */
   fun started(
     itemId: String,
     title: String,
-    bytes: Long?,
+    bytes: BookBytes?,
   ) = change {
     val book = books[itemId]?.takeIf { it.status == Status.QUEUED || it.status == Status.RUNNING } ?: return@change
+    val first = book.status == Status.QUEUED
     book.title = title
     book.status = Status.RUNNING
 
-    if (bytes != null) {
-      val total = book.done + bytes
+    if (bytes == null) return@change
+
+    if (first) {
+      book.done = bytes.onDisk
+      book.total = bytes.onDisk + bytes.missing
+    } else {
+      val total = book.done + bytes.missing
       book.total = minOf(total, book.total ?: total)
     }
   }

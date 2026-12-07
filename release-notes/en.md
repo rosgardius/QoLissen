@@ -13,3 +13,4 @@
 - The update download notification is shown on the lock screen
 - A book downloads several files at once, as many as make it faster (up to 4); the chapters of the playing book go first
 - A cancelled download deletes the parts of files it did not finish; chapters already downloaded stay
+- Download progress counts each book whole, with what is already on the device: after a pause it goes on from where it stopped instead of starting from zero

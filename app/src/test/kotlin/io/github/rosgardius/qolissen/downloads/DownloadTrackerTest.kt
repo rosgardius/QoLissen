@@ -16,12 +16,18 @@ class DownloadTrackerTest {
       return tracker.progress.value!!
     }
 
+  private fun missing(
+    bytes: Long,
+    onDisk: Long = 0,
+  ) = BookBytes(onDisk, bytes)
+
   private fun book(
     id: String,
     bytes: Long?,
+    onDisk: Long = 0,
   ) {
     tracker.queued(id, "k-$id")
-    tracker.sized(id, "k-$id", "Title $id", bytes)
+    tracker.sized(id, "k-$id", "Title $id", bytes?.let { missing(it, onDisk) })
   }
 
   @Test
@@ -41,13 +47,13 @@ class DownloadTrackerTest {
     assertEquals(1 to 2, progress.bookIndex to progress.bookCount)
     assertEquals("Title a", progress.title)
 
-    tracker.started("a", "Title a", 100)
+    tracker.started("a", "Title a", missing(100))
     tracker.received("a", 100)
     tracker.completed("a")
     assertEquals(2 to 2, progress.bookIndex to progress.bookCount)
     assertEquals("Title b", progress.title)
 
-    tracker.started("b", "Title b", 100)
+    tracker.started("b", "Title b", missing(100))
     tracker.completed("b")
     assertEquals(2 to 2, progress.bookIndex to progress.bookCount)
   }
@@ -57,7 +63,7 @@ class DownloadTrackerTest {
     book("a", 100)
     book("b", 100)
     book("c", 100)
-    tracker.started("a", "Title a", 100)
+    tracker.started("a", "Title a", missing(100))
     tracker.received("a", 90)
     assertEquals(30, progress.percent)
 
@@ -67,7 +73,7 @@ class DownloadTrackerTest {
     assertEquals(31, progress.percent)
     assertEquals(1 to 2, progress.bookIndex to progress.bookCount)
 
-    tracker.started("b", "Title b", 100)
+    tracker.started("b", "Title b", missing(100))
     tracker.received("b", 10)
     val before = progress.percent!!
     tracker.ended("b", "k-b")
@@ -78,7 +84,7 @@ class DownloadTrackerTest {
   @Test
   fun `the percentage goes back only when books are added`() {
     book("a", 100)
-    tracker.started("a", "Title a", 100)
+    tracker.started("a", "Title a", missing(100))
     tracker.received("a", 50)
     assertEquals(50, progress.percent)
 
@@ -101,7 +107,7 @@ class DownloadTrackerTest {
     assertNull(progress.totalBytes)
     assertNull(progress.percent)
 
-    tracker.sized("b", "k-b", "Title b", 50)
+    tracker.sized("b", "k-b", "Title b", missing(50))
     assertEquals(150L, progress.totalBytes)
   }
 
@@ -110,28 +116,49 @@ class DownloadTrackerTest {
     book("a", null)
     assertNull(progress.totalBytes)
 
-    tracker.started("a", "Title a", 80)
+    tracker.started("a", "Title a", missing(80))
     assertEquals(80L, progress.totalBytes)
   }
 
   @Test
   fun `a retry narrows the total by what is already on disk`() {
     book("a", 100)
-    tracker.started("a", "Title a", 100)
+    tracker.started("a", "Title a", missing(100))
     tracker.received("a", 40)
 
-    tracker.started("a", "Title a", 60)
+    tracker.started("a", "Title a", missing(60))
     assertEquals(40L to 100L, progress.doneBytes to progress.totalBytes)
 
     // another download of the same chapters finished meanwhile
-    tracker.started("a", "Title a", 20)
+    tracker.started("a", "Title a", missing(20))
     assertEquals(40L to 60L, progress.doneBytes to progress.totalBytes)
+  }
+
+  @Test
+  fun `a book counts what is already on disk`() {
+    book("a", 40, onDisk = 60)
+    book("b", 100)
+    assertEquals(60L to 200L, progress.doneBytes to progress.totalBytes)
+    assertEquals(30, progress.percent)
+
+    // the turn of the book measures it anew: a chapter was fetched by the automatic download meanwhile
+    tracker.started("a", "Title a", missing(30, onDisk = 70))
+    tracker.received("a", 10)
+    assertEquals(80L to 100L, progress.bookDoneBytes to progress.bookTotalBytes)
+    assertEquals(80L to 200L, progress.doneBytes to progress.totalBytes)
+
+    // a retry adds to what the book has: a part dropped meanwhile does not take the count back
+    tracker.started("a", "Title a", missing(25, onDisk = 75))
+    assertEquals(80L to 100L, progress.bookDoneBytes to progress.bookTotalBytes)
+
+    tracker.ended("a", "k-a")
+    assertEquals(80L to 180L, progress.doneBytes to progress.totalBytes)
   }
 
   @Test
   fun `bytes read beyond the plan do not take the book over its total`() {
     book("a", 100)
-    tracker.started("a", "Title a", 100)
+    tracker.started("a", "Title a", missing(100))
     tracker.received("a", 150)
     assertEquals(100L, progress.doneBytes)
     assertEquals(100, progress.percent)
@@ -144,7 +171,7 @@ class DownloadTrackerTest {
     assertEquals("Playing", progress.title)
 
     book("a", 100)
-    tracker.started("a", "Title a", 100)
+    tracker.started("a", "Title a", missing(100))
     tracker.tick()
     time = 2_000
     tracker.received("p", 4_000)
@@ -163,7 +190,7 @@ class DownloadTrackerTest {
   @Test
   fun `the speed is taken over the last five seconds`() {
     book("a", 100_000)
-    tracker.started("a", "Title a", 100_000)
+    tracker.started("a", "Title a", missing(100_000))
     tracker.tick()
     assertNull(progress.bytesPerSecond)
 
@@ -192,7 +219,7 @@ class DownloadTrackerTest {
   @Test
   fun `the speed is not shown in a pause and starts anew after it`() {
     book("a", 100_000)
-    tracker.started("a", "Title a", 100_000)
+    tracker.started("a", "Title a", missing(100_000))
     repeat(3) {
       tracker.tick()
       time += 1_000
@@ -224,7 +251,7 @@ class DownloadTrackerTest {
   fun `the current book and its bytes are known`() {
     book("a", 100)
     book("b", 300)
-    tracker.started("a", "Title a", 100)
+    tracker.started("a", "Title a", missing(100))
     tracker.received("a", 40)
 
     assertEquals("a", progress.itemId)

@@ -94,7 +94,7 @@ class DownloadPlanner
         .fetchBook(task.itemId, task.libraryType)
         .foldAsync(
           onSuccess = { item ->
-            tracker.sized(task.itemId, key, item.title, manager.missingBytes(item, task.options, task.currentPosition))
+            tracker.sized(task.itemId, key, item.title, manager.bookBytes(item, task.options, task.currentPosition))
             Fetched(item, SystemClock.elapsedRealtime())
           },
           onFailure = {
