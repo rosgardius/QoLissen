@@ -104,6 +104,7 @@ class CachingModelViewTest {
           mockk(relaxed = true),
           mockk(relaxed = true),
           mockk(relaxed = true),
+          mockk(relaxed = true),
         ).apply { io = testDispatcher },
       )
   }

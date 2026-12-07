@@ -231,6 +231,7 @@ class ContentCachingIntegrationTest {
         downloadPause = DownloadPause({ true }, { 0L }, { 0L }, Random(0)),
         tracker = tracker,
         slots = slots,
+        leftovers = mockk(relaxed = true),
       )
   }
 

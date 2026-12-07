@@ -4,6 +4,7 @@ import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.rosgardius.qolissen.covers.CoverImages
 import io.github.rosgardius.qolissen.downloads.BookBytes
+import io.github.rosgardius.qolissen.downloads.DownloadLeftovers
 import io.github.rosgardius.qolissen.downloads.DownloadPause
 import io.github.rosgardius.qolissen.downloads.DownloadQueue
 import io.github.rosgardius.qolissen.downloads.DownloadRun
@@ -50,6 +51,7 @@ class ContentCachingManager
     private val downloadPause: DownloadPause,
     private val tracker: DownloadTracker,
     private val slots: DownloadSlots,
+    private val leftovers: DownloadLeftovers,
   ) {
     fun cacheMediaItem(
       mediaItem: DetailedItem,
@@ -81,6 +83,7 @@ class ContentCachingManager
       }
 
       checkSpace(missing)
+      leftovers.beforeWriting()
 
       emit(CacheState(CacheStatus.Caching))
 

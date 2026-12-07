@@ -52,6 +52,7 @@ class ContentCachingManagerTest {
         downloadPause = mockk(relaxed = true),
         tracker = DownloadTracker { 0L },
         slots = DownloadSlots(1),
+        leftovers = mockk(relaxed = true),
       )
   }
 

@@ -10,6 +10,7 @@ import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.lifecycleScope
 import dagger.hilt.android.AndroidEntryPoint
 import io.github.rosgardius.qolissen.downloads.DownloadControl
+import io.github.rosgardius.qolissen.downloads.DownloadLeftovers
 import io.github.rosgardius.qolissen.downloads.DownloadLocks
 import io.github.rosgardius.qolissen.downloads.DownloadNotices
 import io.github.rosgardius.qolissen.downloads.DownloadParallelism
@@ -91,6 +92,9 @@ class ContentCachingService : LifecycleService() {
 
   @Inject
   lateinit var control: DownloadControl
+
+  @Inject
+  lateinit var leftovers: DownloadLeftovers
 
   @Volatile
   private var stopping = false
@@ -450,6 +454,8 @@ class ContentCachingService : LifecycleService() {
     downloadPause.reset()
     planner.clear()
     tracker.reset()
+    // QoLissen: what failed or died before a chapter was ready
+    leftovers.sweepLater()
 
     when {
       // QoLissen: the user paused the queue

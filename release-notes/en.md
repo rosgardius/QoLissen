@@ -14,3 +14,4 @@
 - A book downloads several files at once, as many as make it faster (up to 4); the chapters of the playing book go first
 - A cancelled download deletes the parts of files it did not finish; chapters already downloaded stay
 - Download progress counts each book whole, with what is already on the device: after a pause it goes on from where it stopped instead of starting from zero
+- Parts of a book whose download failed before a single chapter was ready are deleted when downloads end, so they no longer take space unseen

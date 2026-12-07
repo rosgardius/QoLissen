@@ -37,6 +37,7 @@ class DownloadControl
     private val notices: DownloadNotices,
     private val tracker: DownloadTracker,
     private val resumeJobs: DownloadResumeJobs,
+    private val leftovers: DownloadLeftovers,
   ) {
     private val endings = mutableMapOf<String, CompletableDeferred<Unit>>()
 
@@ -137,6 +138,7 @@ class DownloadControl
         resumeJobs.cancel()
         tracker.reset()
         notices.cancel()
+        leftovers.sweepLater()
       }
     }
 
