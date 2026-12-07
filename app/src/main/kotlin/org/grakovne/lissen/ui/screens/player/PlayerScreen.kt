@@ -63,6 +63,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.withResumed
 import coil3.ImageLoader
+import io.github.rosgardius.qolissen.player.PlayerProgressLines
 import io.github.rosgardius.qolissen.ui.Scaffold
 import org.grakovne.lissen.R
 import org.grakovne.lissen.content.ordering.ReorderPlanner
@@ -387,6 +388,7 @@ fun PlayerScreen(
             libraryType = libraryType,
             imageLoader = imageLoader,
             seekTime = seekTime,
+            navController = navController,
             modifier =
               Modifier
                 .weight(0.45f)
@@ -428,6 +430,7 @@ fun PlayerScreen(
               imageLoader = imageLoader,
               libraryType = libraryType,
               seekTime = seekTime,
+              navController = navController,
             )
           }
 
@@ -511,6 +514,7 @@ private fun PlayerArtworkAndControls(
   imageLoader: ImageLoader,
   libraryType: LibraryType,
   seekTime: SeekTime,
+  navController: AppNavigationService,
   modifier: Modifier = Modifier,
 ) {
   Column(
@@ -525,6 +529,7 @@ private fun PlayerArtworkAndControls(
         imageLoader = imageLoader,
         libraryType = libraryType,
       )
+      PlayerProgressLines(playerViewModel, libraryType, navController)
     }
 
     if (!isPlaybackReady) {
@@ -551,6 +556,7 @@ private fun PlayerArtworkAndControlsWide(
   libraryType: LibraryType,
   imageLoader: ImageLoader,
   seekTime: SeekTime,
+  navController: AppNavigationService,
   modifier: Modifier = Modifier,
 ) {
   val context = LocalContext.current
@@ -620,6 +626,7 @@ private fun PlayerArtworkAndControlsWide(
             .fillMaxWidth()
             .testTag("playerChapterNumber"),
       )
+      PlayerProgressLines(playerViewModel, libraryType, navController)
     } else {
       ChapterNumberPlaceholder(modifier = Modifier.testTag("playerChapterNumber"))
     }

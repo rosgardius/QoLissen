@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- QoLissen: book and series progress in the player. Translated to Russian only; other languages fall back to English. -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <string name="qol_player_book_setting_title">Book progress in the player</string>
+    <string name="qol_player_book_setting_description">Listened, total and left, at the playback speed</string>
+    <string name="qol_player_series_setting_title">Series progress in the player</string>
+    <string name="qol_player_series_setting_description">Listened, total and left, at the playback speed</string>
+
+    <string name="qol_player_unit_hours">%1$d h</string>
+    <string name="qol_player_unit_minutes">%1$d min</string>
+    <string name="qol_player_unit_seconds">%1$d s</string>
+
+    <string name="qol_player_book_line">Book: %1$s of %2$s (%3$d%%), %4$s left</string>
+
+    <string name="qol_player_series_name">Series %1$s</string>
+    <string name="qol_player_series_number">%1$s: book %2$d of %3$d</string>
+    <string name="qol_player_series_line">%1$s, %2$s of %3$s (%4$d%%), %5$s left</string>
+    <string name="qol_player_series_open">Open series</string>
+</resources>

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="qol_player_book_setting_title">Прогресс книги в плеере</string>
+    <string name="qol_player_book_setting_description">Сколько прослушано, длительность и сколько осталось, с учётом скорости</string>
+    <string name="qol_player_series_setting_title">Прогресс серии в плеере</string>
+    <string name="qol_player_series_setting_description">Сколько прослушано, длительность и сколько осталось, с учётом скорости</string>
+
+    <string name="qol_player_unit_hours">%1$d ч</string>
+    <string name="qol_player_unit_minutes">%1$d мин</string>
+    <string name="qol_player_unit_seconds">%1$d с</string>
+
+    <string name="qol_player_book_line">Книга: %1$s из %2$s (%3$d%%), осталось %4$s</string>
+
+    <string name="qol_player_series_name">Серия %1$s</string>
+    <string name="qol_player_series_number">%1$s: книга %2$d из %3$d</string>
+    <string name="qol_player_series_line">%1$s, %2$s из %3$s (%4$d%%), осталось %5$s</string>
+    <string name="qol_player_series_open">Открыть серию</string>
+</resources>
