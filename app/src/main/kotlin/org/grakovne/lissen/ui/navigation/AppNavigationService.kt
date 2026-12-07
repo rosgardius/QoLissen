@@ -43,6 +43,15 @@ class AppNavigationService(
 
   fun show(route: String) = host.navigate(route) { launchSingleTop = true }
 
+  // QoLissen: the player of an ended book gives its place to the next one (FollowSeriesAutoplay)
+  fun showInstead(route: String) {
+    val current = host.currentBackStackEntry?.destination?.id
+    host.navigate(route) {
+      current?.let { popUpTo(it) { inclusive = true } }
+      launchSingleTop = true
+    }
+  }
+
   fun showSettings() = host.navigate(ROUTE_SETTINGS)
 
   fun showCustomHeadersSettings() = host.navigate(ROUTE_SETTINGS_CUSTOM_HEADERS)

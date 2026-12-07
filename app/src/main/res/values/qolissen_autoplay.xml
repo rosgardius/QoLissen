@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- QoLissen: series autoplay. Translated to Russian only; other languages fall back to English. -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <string name="qol_series_autoplay_title">Play the next book of the series</string>
+    <string name="qol_series_autoplay_description">When a book ends, start the next book of its series instead of offering what to listen to next</string>
+</resources>

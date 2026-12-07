@@ -63,6 +63,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.withResumed
 import coil3.ImageLoader
+import io.github.rosgardius.qolissen.autoplay.FollowSeriesAutoplay
 import io.github.rosgardius.qolissen.player.PlayerProgressLines
 import io.github.rosgardius.qolissen.ui.Scaffold
 import org.grakovne.lissen.R
@@ -180,6 +181,9 @@ fun PlayerScreen(
   LaunchedEffect(finishedBook?.id) {
     finishedBook?.id?.let(finishedSuggestionViewModel::load)
   }
+
+  // QoLissen: the screen moves to the next book of the series when it starts on its own
+  FollowSeriesAutoplay(bookId, navController)
 
   val episodeOrdering by remember(bookId) { playerViewModel.episodeOrdering(bookId) }.collectAsState(initial = null)
   val autoSkip by remember(bookId) { playerViewModel.autoSkip(bookId) }.collectAsState(initial = AutoSkipConfiguration.disabled)

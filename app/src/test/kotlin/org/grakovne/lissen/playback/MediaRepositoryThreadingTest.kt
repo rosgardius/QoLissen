@@ -111,6 +111,7 @@ class MediaRepositoryThreadingTest {
             player,
             InlineMainThread(),
             PlaybackSteps(),
+            mockk(relaxed = true),
           ).apply { this.ioDispatcher = ioDispatcher }
 
         val mainThread = withContext(mainDispatcher) { Thread.currentThread() }

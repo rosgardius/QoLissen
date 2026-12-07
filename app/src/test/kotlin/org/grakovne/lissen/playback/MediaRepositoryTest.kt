@@ -141,6 +141,7 @@ class MediaRepositoryTest {
         player,
         mainThread,
         steps,
+        mockk(relaxed = true),
       ).apply { ioDispatcher = UnconfinedTestDispatcher() }
   }
 

@@ -3,6 +3,7 @@ package org.grakovne.lissen.playback
 import androidx.annotation.VisibleForTesting
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.util.UnstableApi
+import io.github.rosgardius.qolissen.autoplay.SeriesAutoplay
 import io.github.rosgardius.qolissen.downloads.PlayingChapterAvailability
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -48,6 +49,7 @@ class MediaRepository
     private val player: PlayerConnection,
     private val mainThread: MainThread,
     private val steps: PlaybackSteps,
+    private val seriesAutoplay: SeriesAutoplay,
   ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
@@ -143,7 +145,14 @@ class MediaRepository
         }
 
         override fun onEnded() {
-          _finishedBook.value = _playingBook.value
+          val book = _playingBook.value
+
+          // QoLissen: the next book of the series may start instead of the suggestion (SeriesAutoplay)
+          when (book != null && seriesAutoplay.isEnabled()) {
+            true -> scope.launch { playNextInSeries(book) }
+            false -> _finishedBook.value = book
+          }
+
           player.seekTo(0, 0)
           player.pause()
         }
@@ -443,6 +452,28 @@ class MediaRepository
       playWhenReady = false
       _isPlaybackReady.value = false
       queueRebuildInFlight = false
+    }
+
+    // QoLissen: starts the next book of the series, or offers the suggestion when there is none (SeriesAutoplay)
+    private suspend fun playNextInSeries(finished: DetailedItem) {
+      val next = withContext(ioDispatcher) { seriesAutoplay.nextBook(finished) }
+
+      // the user has started something meanwhile
+      if (_playingBook.value?.id != finished.id || isPlaying.value) return
+
+      if (next == null) {
+        _finishedBook.value = finished
+        return
+      }
+
+      Timber.d("Series autoplay: ${finished.id} -> ${next.id}")
+
+      _mediaPreparingError.value = false
+      _isPlaybackReady.value = false
+      playWhenReady = true
+      startPreparingPlayback(next)
+      playingBookmarks.refreshFromServerAsync()
+      seriesAutoplay.advanced(finished, next)
     }
 
     // QoLissen: a book played from the cache gets the chapters downloaded while it plays (PlayingChapterAvailability)
