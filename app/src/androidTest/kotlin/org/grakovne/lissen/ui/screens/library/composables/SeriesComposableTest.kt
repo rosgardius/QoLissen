@@ -1,6 +1,7 @@
 package org.grakovne.lissen.ui.screens.library.composables
 
 import android.content.Context
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -8,6 +9,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import coil3.ImageLoader
+import io.github.rosgardius.qolissen.downloads.ui.LocalBookActionsEnabled
 import io.mockk.mockk
 import org.grakovne.lissen.domain.Book
 import org.grakovne.lissen.domain.LibraryEntry
@@ -42,16 +44,19 @@ class SeriesComposableTest {
     var toggles = 0
 
     composeRule.setContent {
-      SeriesComposable(
-        series = series(),
-        expanded = false,
-        loading = false,
-        books = emptyList(),
-        imageLoader = imageLoader,
-        navController = navController,
-        onToggle = { toggles++ },
-        onPrefetch = {},
-      )
+      // QoLissen: no Hilt here for the actions of a book
+      CompositionLocalProvider(LocalBookActionsEnabled provides false) {
+        SeriesComposable(
+          series = series(),
+          expanded = false,
+          loading = false,
+          books = emptyList(),
+          imageLoader = imageLoader,
+          navController = navController,
+          onToggle = { toggles++ },
+          onPrefetch = {},
+        )
+      }
     }
 
     composeRule.onNodeWithText("Dune").assertIsDisplayed()
@@ -63,16 +68,19 @@ class SeriesComposableTest {
   @Test
   fun collapsedSeriesHidesBooks() {
     composeRule.setContent {
-      SeriesComposable(
-        series = series(),
-        expanded = false,
-        loading = false,
-        books = listOf(book("b1", "1")),
-        imageLoader = imageLoader,
-        navController = navController,
-        onToggle = {},
-        onPrefetch = {},
-      )
+      // QoLissen: no Hilt here for the actions of a book
+      CompositionLocalProvider(LocalBookActionsEnabled provides false) {
+        SeriesComposable(
+          series = series(),
+          expanded = false,
+          loading = false,
+          books = listOf(book("b1", "1")),
+          imageLoader = imageLoader,
+          navController = navController,
+          onToggle = {},
+          onPrefetch = {},
+        )
+      }
     }
 
     composeRule.onNodeWithTag("bookItem_b1").assertDoesNotExist()
@@ -81,16 +89,19 @@ class SeriesComposableTest {
   @Test
   fun expandedSeriesRendersItsBooks() {
     composeRule.setContent {
-      SeriesComposable(
-        series = series(),
-        expanded = true,
-        loading = false,
-        books = listOf(book("b1", "1"), book("b2", "2")),
-        imageLoader = imageLoader,
-        navController = navController,
-        onToggle = {},
-        onPrefetch = {},
-      )
+      // QoLissen: no Hilt here for the actions of a book
+      CompositionLocalProvider(LocalBookActionsEnabled provides false) {
+        SeriesComposable(
+          series = series(),
+          expanded = true,
+          loading = false,
+          books = listOf(book("b1", "1"), book("b2", "2")),
+          imageLoader = imageLoader,
+          navController = navController,
+          onToggle = {},
+          onPrefetch = {},
+        )
+      }
     }
 
     composeRule.onNodeWithTag("bookItem_b1").assertExists()

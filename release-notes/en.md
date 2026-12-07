@@ -4,6 +4,7 @@
 - Speed change by WSOLA: QoLissen can change the playback speed with the WSOLA algorithm instead of Sonic. Use it if you hear distortion in the music of books and podcasts. Turn it on in Settings → Playback
 - The Downloads screen with the tabs Queue and Downloaded. The first shows how the download goes and pauses or cancels the whole queue or one book; the second shows the size of each book and how many of its chapters are downloaded, with Download the rest, Delete and Delete all (the delete buttons are labelled for screen readers); a swipe turns the tabs too. It opens from the settings, from the notification and from the download bar above the mini player on the main screen and the group screens
 - The download notification has Pause, Continue and Cancel; a pause stays after the app is closed, and a new download ends it
+- A long press on a book in the lists and on a card of "Continue listening" opens its actions: download the book, download the rest, download its series, cancel or delete its download, as its state allows; a long press on a series downloads it. A screen reader also has each of them among the actions of the row
 ## Changed
 - The update download shows its progress in steps of 1 % every half second instead of 5 %
 - Downloads wait in one queue and go one book at a time; a queue left when the app was closed continues the next time it is opened

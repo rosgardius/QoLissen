@@ -61,6 +61,7 @@ import androidx.navigation.navArgument
 import coil3.ImageLoader
 import coil3.request.ImageRequest
 import io.github.rosgardius.qolissen.downloads.ui.DownloadsBanner
+import io.github.rosgardius.qolissen.downloads.ui.rememberBookActions
 import io.github.rosgardius.qolissen.ui.Scaffold
 import kotlinx.coroutines.delay
 import org.grakovne.lissen.R
@@ -356,6 +357,7 @@ private fun GroupBookRow(
   navigation: AppNavigationService,
 ) {
   val book = item.book
+  val actions = rememberBookActions()
 
   LibraryItemRowComposable(
     coverItemId = book.id,
@@ -364,6 +366,7 @@ private fun GroupBookRow(
     imageLoader = imageLoader,
     onClick = { navigation.showPlayer(book.id, book.title, book.subtitle) },
     leading = item.sequence?.let { { SequenceLabel(number = it, widthReserve = sequenceWidth) } },
+    actions = actions?.book(book.id, book.title, book.series),
     metadata = {
       BookMetadataComposable(book, grouping)
 

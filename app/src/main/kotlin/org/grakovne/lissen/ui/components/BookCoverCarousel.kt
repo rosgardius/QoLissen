@@ -1,7 +1,7 @@
 package org.grakovne.lissen.ui.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,6 +31,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -39,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import coil3.ImageLoader
 import coil3.request.ImageRequest
 import coil3.request.crossfade
+import io.github.rosgardius.qolissen.downloads.ui.RowActions
 import org.grakovne.lissen.R
 import org.grakovne.lissen.ui.adaptive.recentBookItemWidth
 
@@ -60,6 +62,7 @@ fun BookCoverCarousel(
   centered: Boolean = false,
   openLabel: String? = null,
   itemTestTag: String? = null,
+  actions: ((CarouselBook) -> RowActions?)? = null, // QoLissen: the actions of a book
 ) {
   val itemWidth = recentBookItemWidth()
 
@@ -83,6 +86,7 @@ fun BookCoverCarousel(
         openLabel = openLabel,
         testTag = itemTestTag,
         onClick = { onClick(book) },
+        actions = actions?.invoke(book),
       )
     }
   }
@@ -96,6 +100,7 @@ private fun BookCoverCarouselItem(
   openLabel: String?,
   testTag: String?,
   onClick: () -> Unit,
+  actions: RowActions?,
 ) {
   val context = LocalContext.current
 
@@ -113,10 +118,12 @@ private fun BookCoverCarouselItem(
       Modifier
         .width(width)
         .then(testTag?.let { Modifier.testTag(it) } ?: Modifier)
-        .semantics(mergeDescendants = true) {}
-        .clickable(
+        .semantics(mergeDescendants = true) { actions?.let { customActions = it.custom } }
+        .combinedClickable(
           onClickLabel = openLabel,
           role = Role.Button,
+          onLongClickLabel = actions?.label,
+          onLongClick = actions?.onLongClick,
         ) { onClick() },
   ) {
     Column(

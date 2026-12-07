@@ -4,7 +4,7 @@ import androidx.annotation.DrawableRes
 import androidx.annotation.PluralsRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -34,12 +34,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.ImageLoader
 import coil3.request.ImageRequest
+import io.github.rosgardius.qolissen.downloads.ui.RowActions
 import io.github.rosgardius.qolissen.groups.groupChevron
 import kotlinx.coroutines.delay
 import org.grakovne.lissen.R
@@ -68,6 +70,7 @@ fun <T> LibraryGroupComposable(
   onPrefetch: (() -> Unit)? = null,
   cover: @Composable () -> Unit,
   itemRows: @Composable (List<T>) -> Unit,
+  actions: RowActions? = null, // QoLissen: the actions of a series
 ) {
   val context = LocalContext.current
 
@@ -83,8 +86,12 @@ fun <T> LibraryGroupComposable(
       modifier =
         Modifier
           .fillMaxWidth()
-          .semantics(mergeDescendants = true) {}
-          .clickable(role = Role.Button) { onToggle() }
+          .semantics(mergeDescendants = true) { actions?.let { customActions = it.custom } }
+          .combinedClickable(
+            role = Role.Button,
+            onLongClickLabel = actions?.label,
+            onLongClick = actions?.onLongClick,
+          ) { onToggle() }
           .testTag(testTag)
           .padding(horizontal = 4.dp, vertical = 8.dp),
       verticalAlignment = Alignment.CenterVertically,

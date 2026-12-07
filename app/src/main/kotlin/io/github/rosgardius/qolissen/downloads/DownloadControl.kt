@@ -11,12 +11,17 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.grakovne.lissen.content.cache.persistent.CacheState
 import org.grakovne.lissen.content.cache.persistent.CachingSessionRegistry
+import org.grakovne.lissen.content.cache.persistent.ContentCachingManager
 import org.grakovne.lissen.content.cache.persistent.ContentCachingProgress
 import org.grakovne.lissen.content.cache.persistent.ContentCachingService
 import org.grakovne.lissen.content.cache.persistent.OfflineBookStorageProperties
+import org.grakovne.lissen.domain.AllItemsDownloadOption
 import org.grakovne.lissen.domain.CacheStatus
+import org.grakovne.lissen.domain.ContentCachingTask
+import org.grakovne.lissen.domain.LibraryType
 import timber.log.Timber
 import java.io.File
+import java.io.Serializable
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -38,6 +43,7 @@ class DownloadControl
     private val tracker: DownloadTracker,
     private val resumeJobs: DownloadResumeJobs,
     private val leftovers: DownloadLeftovers,
+    private val manager: ContentCachingManager,
   ) {
     private val endings = mutableMapOf<String, CompletableDeferred<Unit>>()
 
@@ -67,6 +73,43 @@ class DownloadControl
         }
 
       return ContentCachingService.requestStart(context, intent)
+    }
+
+    /** The whole book: a book partly on the device fetches only the chapters it misses. False when Android refused. */
+    fun download(
+      itemId: String,
+      title: String,
+      libraryType: LibraryType?,
+    ): Boolean {
+      Timber.d("User action: download $itemId whole")
+
+      return start(
+        ContentCachingTask(
+          itemId = itemId,
+          options = AllItemsDownloadOption,
+          currentPosition = 0.0,
+          libraryType = libraryType,
+          title = title,
+        ),
+      )
+    }
+
+    /** False when Android refused to start the service. */
+    fun start(task: ContentCachingTask): Boolean {
+      val intent =
+        Intent(context, ContentCachingService::class.java).apply {
+          action = ContentCachingService.CACHE_ITEM_ACTION
+          putExtra(ContentCachingService.CACHING_TASK_EXTRA, task as Serializable)
+        }
+
+      return ContentCachingService.requestStart(context, intent)
+    }
+
+    /** A queued book is cancelled first: its files are written until its download winds down. */
+    suspend fun delete(itemId: String) {
+      Timber.d("User action: delete the download of $itemId")
+      if (queue.contains(itemId)) cancel(itemId)
+      manager.dropCache(itemId)
     }
 
     suspend fun cancel(itemId: String) = cancel(listOf(itemId))

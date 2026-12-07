@@ -202,34 +202,13 @@ class DownloadsViewModel
         say(R.string.qol_downloads_toast_cancelled_all)
       }
 
-    /** The whole book: a retry takes only the chapters that are missing. */
     fun downloadRest(book: DetailedItem) {
-      Timber.d("User action: download the rest of ${book.id}")
-
-      val task =
-        ContentCachingTask(
-          itemId = book.id,
-          options = AllItemsDownloadOption,
-          currentPosition = 0.0,
-          libraryType = book.libraryType,
-          title = book.title,
-        )
-
-      val intent =
-        Intent(context, ContentCachingService::class.java).apply {
-          action = ContentCachingService.CACHE_ITEM_ACTION
-          putExtra(ContentCachingService.CACHING_TASK_EXTRA, task as Serializable)
-        }
-
-      if (ContentCachingService.requestStart(context, intent)) say(R.string.qol_downloads_toast_queued)
+      if (control.download(book.id, book.title, book.libraryType)) say(R.string.qol_downloads_toast_queued)
     }
 
-    /** A queued book is cancelled first: its files are written until its download winds down. */
     fun delete(book: DetailedItem) =
       viewModelScope.launch {
-        Timber.d("User action: delete the download of ${book.id}")
-        if (queue.contains(book.id)) control.cancel(book.id)
-        cachingManager.dropCache(book.id)
+        control.delete(book.id)
         say(R.string.qol_downloads_toast_deleted)
       }
 

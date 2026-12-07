@@ -68,4 +68,8 @@
     <item quantity="one">%1$d book, %2$s</item>
     <item quantity="other">%1$d books, %2$s</item>
   </plurals>
+  <string name="qol_book_actions">Actions</string>
+  <string name="qol_book_actions_download">Download the book</string>
+  <string name="qol_book_actions_cancel">Cancel the download</string>
+  <string name="qol_book_actions_delete">Delete the download</string>
 </resources>

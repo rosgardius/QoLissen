@@ -74,4 +74,8 @@
     <item quantity="many">%1$d книг, %2$s</item>
     <item quantity="other">%1$d книги, %2$s</item>
   </plurals>
+  <string name="qol_book_actions">Действия</string>
+  <string name="qol_book_actions_download">Скачать книгу</string>
+  <string name="qol_book_actions_cancel">Отменить загрузку</string>
+  <string name="qol_book_actions_delete">Удалить загрузку</string>
 </resources>

@@ -6,6 +6,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import coil3.ImageLoader
+import io.github.rosgardius.qolissen.downloads.ui.ActionSubject
+import io.github.rosgardius.qolissen.downloads.ui.rememberBookActions
 import org.grakovne.lissen.R
 import org.grakovne.lissen.domain.LibraryType
 import org.grakovne.lissen.domain.RecentBook
@@ -25,6 +27,8 @@ fun RecentBooksComposable(
 ) {
   val showProgress = libraryViewModel.fetchPreferredLibraryType() == LibraryType.LIBRARY
   val openLabel = stringResource(R.string.a11y_open)
+  // QoLissen: the long press opens the actions of the book
+  val actions = rememberBookActions()
 
   BookCoverCarousel(
     books =
@@ -42,6 +46,7 @@ fun RecentBooksComposable(
     onClick = { book -> navController.showPlayer(book.id, book.title, book.subtitle) },
     openLabel = openLabel,
     modifier = modifier.padding(horizontal = 4.dp),
+    actions = actions?.let { { book -> it.row(ActionSubject.Book(book.id, book.title, inSeries = null)) } },
   )
 }
 

@@ -12,6 +12,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import coil3.ImageLoader
+import io.github.rosgardius.qolissen.downloads.ui.ActionSubject
+import io.github.rosgardius.qolissen.downloads.ui.rememberBookActions
 import org.grakovne.lissen.common.LibraryGrouping
 import org.grakovne.lissen.common.seriesSequence
 import org.grakovne.lissen.domain.Book
@@ -29,6 +31,9 @@ fun SeriesComposable(
   onToggle: () -> Unit,
   onPrefetch: () -> Unit,
 ) {
+  // QoLissen: the long press downloads the series
+  val actions = rememberBookActions()
+
   LibraryGroupComposable(
     groupId = series.id,
     title = series.title,
@@ -40,6 +45,7 @@ fun SeriesComposable(
     items = books,
     onToggle = onToggle,
     onPrefetch = onPrefetch,
+    actions = actions?.row(ActionSubject.Series(series.id, series.title)),
     cover = { GroupCoverStack(groupId = series.id, coverItemIds = series.coverItemIds, imageLoader = imageLoader) },
     itemRows = {
       val sequences = it.mapIndexed { index, book -> book.seriesSequence(series.title) ?: "${index + 1}" }

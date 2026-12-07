@@ -1,6 +1,6 @@
 package org.grakovne.lissen.ui.screens.library.composables
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -24,12 +24,15 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.ImageLoader
 import coil3.request.ImageRequest
+import io.github.rosgardius.qolissen.downloads.ui.RowActions
+import io.github.rosgardius.qolissen.downloads.ui.rememberBookActions
 import org.grakovne.lissen.R
 import org.grakovne.lissen.common.LibraryGrouping
 import org.grakovne.lissen.domain.Book
@@ -47,6 +50,9 @@ fun BookComposable(
   grouping: LibraryGrouping = LibraryGrouping.NONE,
   leading: (@Composable () -> Unit)? = null,
 ) {
+  // QoLissen: the long press opens the actions of the book
+  val actions = rememberBookActions()
+
   LibraryItemRowComposable(
     coverItemId = book.id,
     title = book.title,
@@ -55,6 +61,7 @@ fun BookComposable(
     onClick = { navController.showPlayer(book.id, book.title, book.subtitle) },
     leading = leading,
     metadata = { BookMetadataComposable(book, grouping) },
+    actions = actions?.book(book.id, book.title, book.series),
   )
 }
 
@@ -67,6 +74,7 @@ fun LibraryItemRowComposable(
   onClick: () -> Unit,
   leading: (@Composable () -> Unit)? = null,
   metadata: @Composable () -> Unit,
+  actions: RowActions? = null, // QoLissen: the actions of a book
 ) {
   val context = LocalContext.current
 
@@ -84,9 +92,14 @@ fun LibraryItemRowComposable(
     modifier =
       Modifier
         .fillMaxWidth()
-        .semantics(mergeDescendants = true) {}
-        .clickable(onClickLabel = openLabel, role = Role.Button, onClick = onClick)
-        .testTag(testTag)
+        .semantics(mergeDescendants = true) { actions?.let { customActions = it.custom } }
+        .combinedClickable(
+          onClickLabel = openLabel,
+          role = Role.Button,
+          onLongClickLabel = actions?.label,
+          onLongClick = actions?.onLongClick,
+          onClick = onClick,
+        ).testTag(testTag)
         .padding(horizontal = 4.dp, vertical = 8.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
