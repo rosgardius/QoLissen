@@ -30,6 +30,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import io.github.rosgardius.qolissen.stream.StreamReserveSettingsItem
 import io.github.rosgardius.qolissen.tempo.SmoothSpeedSettingsItem
 import io.github.rosgardius.qolissen.ui.Scaffold
 import org.grakovne.lissen.R
@@ -104,6 +105,8 @@ fun PlaybackPreferencesScreen(
         ) { viewModel.preferSoftwareCodecsEnabled(it) }
 
         SmoothSpeedSettingsItem()
+
+        StreamReserveSettingsItem()
 
         AudioFocusLossPolicyComposable(viewModel)
       }

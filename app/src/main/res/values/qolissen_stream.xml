@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- QoLissen: the reserve kept ahead while a book plays from the server. Translated to Russian only; other languages fall back to English. -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <string name="qol_stream_reserve_title">Fetch audio ahead when streaming</string>
+    <string name="qol_stream_reserve_description">How many minutes of audio to fetch while playing, so that playback goes on without a break when the connection to the server is lost (the playback speed is not taken into account).</string>
+    <string name="qol_stream_reserve_slider">Minutes ahead</string>
+    <string name="qol_stream_reserve_less">Less reserve</string>
+    <string name="qol_stream_reserve_more">More reserve</string>
+    <plurals name="qol_stream_reserve_minutes">
+        <item quantity="one">%d minute</item>
+        <item quantity="other">%d minutes</item>
+    </plurals>
+</resources>

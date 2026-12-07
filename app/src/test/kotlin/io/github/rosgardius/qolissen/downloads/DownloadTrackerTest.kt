@@ -1,6 +1,7 @@
 package io.github.rosgardius.qolissen.downloads
 
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -262,5 +263,27 @@ class DownloadTrackerTest {
     assertEquals("b", progress.itemId)
     assertEquals(0, progress.bookDoneBytes)
     assertEquals(300, progress.bookTotalBytes)
+  }
+
+  @Test
+  fun `a book is fetched while its attempt runs unpaused or while it downloads automatically`() {
+    book("a", 100)
+    assertFalse(tracker.isFetching("a"))
+
+    tracker.started("a", "Title a", missing(100))
+    assertTrue(tracker.isFetching("a"))
+    assertFalse(tracker.isFetching("b"))
+
+    tracker.paused(StopReason.NO_NETWORK)
+    assertFalse(tracker.isFetching("a"))
+    tracker.paused(null)
+
+    tracker.completed("a")
+    assertFalse(tracker.isFetching("a"))
+
+    tracker.autoStarted("b", "Title b")
+    assertTrue(tracker.isFetching("b"))
+    tracker.autoEnded("b")
+    assertFalse(tracker.isFetching("b"))
   }
 }

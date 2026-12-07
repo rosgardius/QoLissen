@@ -5,6 +5,7 @@
 - The Downloads screen with the tabs Queue and Downloaded. The first shows how the download goes and pauses or cancels the whole queue or one book; the second shows the size of each book and how many of its chapters are downloaded, with Download the rest, Delete and Delete all (the delete buttons are labelled for screen readers); a swipe turns the tabs too. It opens from the settings, from the notification and from the download bar above the mini player on the main screen and the group screens
 - The download notification has Pause, Continue and Cancel; a pause stays after the app is closed, and a new download ends it
 - A long press on a book in the lists and on a card of "Continue listening" opens its actions: download the book, download the rest, download its series, cancel or delete its download, as its state allows; a long press on a series downloads it. A screen reader also has each of them among the actions of the row
+- Audio ahead when streaming: QoLissen can keep up to an hour of the book ahead on the device, so that a short loss of the network does not stop listening: it is kept in the cache and is not fetched again after a restart of the app. It starts after the first minute of listening. Set it in “Settings → Playback”
 ## Changed
 - The update download shows its progress in steps of 1 % every half second instead of 5 %
 - Downloads wait in one queue and go one book at a time; a queue left when the app was closed continues the next time it is opened
@@ -16,3 +17,4 @@
 - A cancelled download deletes the parts of files it did not finish; chapters already downloaded stay
 - Download progress counts each book whole, with what is already on the device: after a pause it goes on from where it stopped instead of starting from zero
 - Parts of a book whose download failed before a single chapter was ready are deleted when downloads end, so they no longer take space unseen
+- When the network drops while listening, the player waits for it for up to 10 minutes and plays on by itself instead of stopping with an error

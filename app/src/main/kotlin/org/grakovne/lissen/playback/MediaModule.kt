@@ -9,7 +9,6 @@ import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.database.StandaloneDatabaseProvider
 import androidx.media3.datasource.cache.Cache
-import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
 import androidx.media3.datasource.cache.SimpleCache
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.analytics.AnalyticsListener
@@ -19,6 +18,9 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import io.github.rosgardius.qolissen.stream.ReserveCacheEvictor
+import io.github.rosgardius.qolissen.stream.ReserveWindowState
+import io.github.rosgardius.qolissen.stream.StreamRetryPolicy
 import io.github.rosgardius.qolissen.tempo.TempoRenderersFactory
 import io.github.rosgardius.qolissen.tempo.followSmoothSpeed
 import org.grakovne.lissen.R
@@ -53,7 +55,7 @@ object MediaModule {
 
     return SimpleCache(
       File(baseFolder, "playback_cache"),
-      LeastRecentlyUsedCacheEvictor(buildPlaybackCacheLimit(context)),
+      ReserveCacheEvictor(buildPlaybackCacheLimit(context), ReserveWindowState.restored(context)),
       StandaloneDatabaseProvider(context),
     )
   }
@@ -80,6 +82,7 @@ object MediaModule {
       ExoPlayer
         .Builder(context)
         .setHandleAudioBecomingNoisy(true)
+        .setWakeMode(C.WAKE_MODE_NETWORK)
         .setAudioAttributes(
           AudioAttributes
             .Builder()
@@ -105,7 +108,7 @@ object MediaModule {
                   mediaProvider = mediaProvider,
                 ),
                 playbackExtractorsFactory(),
-              ),
+              ).setLoadErrorHandlingPolicy(StreamRetryPolicy()),
           ),
         ).build()
 

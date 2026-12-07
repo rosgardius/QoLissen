@@ -11,6 +11,7 @@ import androidx.media3.datasource.cache.Cache
 import androidx.media3.datasource.cache.CacheDataSink
 import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
+import io.github.rosgardius.qolissen.stream.ChunkedDataSource
 import org.grakovne.lissen.channel.audiobookshelf.common.api.RequestHeadersProvider
 import org.grakovne.lissen.channel.common.createOkHttpClient
 import org.grakovne.lissen.content.LissenMediaProvider
@@ -62,7 +63,7 @@ class LissenDataSourceFactory(
 
   override fun createDataSource(): DataSource =
     LocalFallbackDataSource(
-      upstream = defaultFactory.createDataSource(),
+      upstream = ChunkedDataSource(defaultFactory.createDataSource()),
       local = FileDataSource(),
       mediaProvider = mediaProvider,
     )

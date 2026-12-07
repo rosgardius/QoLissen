@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="qol_stream_reserve_title">Качать аудио вперёд при воспроизведении по сети</string>
+    <string name="qol_stream_reserve_description">Сколько минут аудио скачивать во время проигрывания, чтобы при потере связи с сервером воспроизведение продолжалось беспрерывно (изменение скорости воспроизведения не учитывается).</string>
+    <string name="qol_stream_reserve_slider">Минут вперёд</string>
+    <string name="qol_stream_reserve_less">Уменьшить запас</string>
+    <string name="qol_stream_reserve_more">Увеличить запас</string>
+    <plurals name="qol_stream_reserve_minutes">
+        <item quantity="one">%d минуту</item>
+        <item quantity="few">%d минуты</item>
+        <item quantity="many">%d минут</item>
+        <item quantity="other">%d минуты</item>
+    </plurals>
+</resources>

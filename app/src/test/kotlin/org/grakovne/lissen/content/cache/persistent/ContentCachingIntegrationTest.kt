@@ -232,6 +232,7 @@ class ContentCachingIntegrationTest {
         tracker = tracker,
         slots = slots,
         leftovers = mockk(relaxed = true),
+        playbackCopies = mockk(relaxed = true),
       )
   }
 

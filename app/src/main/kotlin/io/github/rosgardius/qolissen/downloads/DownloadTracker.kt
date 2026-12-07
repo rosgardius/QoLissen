@@ -169,6 +169,12 @@ class DownloadTracker internal constructor(
 
   fun autoEnded(itemId: String) = change { autoTitles.remove(itemId) }
 
+  /** Whether files of the book are being fetched now: by its attempt in the queue or by the automatic download. */
+  fun isFetching(itemId: String): Boolean =
+    synchronized(this) {
+      autoTitles.containsKey(itemId) || (paused == null && books[itemId]?.status == Status.RUNNING)
+    }
+
   fun paused(reason: StopReason?) =
     change {
       paused = reason

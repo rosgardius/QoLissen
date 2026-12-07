@@ -14,6 +14,7 @@ import io.github.rosgardius.qolissen.downloads.DownloadTracker
 import io.github.rosgardius.qolissen.downloads.ReadyChapters
 import io.github.rosgardius.qolissen.downloads.ResumableDownload
 import io.github.rosgardius.qolissen.downloads.StopReason
+import io.github.rosgardius.qolissen.stream.PlaybackCacheCopies
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.flow
@@ -52,6 +53,7 @@ class ContentCachingManager
     private val tracker: DownloadTracker,
     private val slots: DownloadSlots,
     private val leftovers: DownloadLeftovers,
+    private val playbackCopies: PlaybackCacheCopies,
   ) {
     fun cacheMediaItem(
       mediaItem: DetailedItem,
@@ -98,6 +100,7 @@ class ContentCachingManager
           requestedFiles,
           channel,
           onFileDone = { file ->
+            playbackCopies.drop(mediaItem.id, file.id)
             val ready = readyChapters.fileDone(file.id)
             if (ready.isNotEmpty()) {
               recordReadyChapters(mediaItem, ready, channel, first = !recorded)
