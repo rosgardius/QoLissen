@@ -5,6 +5,7 @@ import io.github.rosgardius.qolissen.downloads.ui.BookAction.DELETE
 import io.github.rosgardius.qolissen.downloads.ui.BookAction.DOWNLOAD
 import io.github.rosgardius.qolissen.downloads.ui.BookAction.DOWNLOAD_REST
 import io.github.rosgardius.qolissen.downloads.ui.BookAction.DOWNLOAD_SERIES
+import io.github.rosgardius.qolissen.downloads.ui.BookAction.RESET_PROGRESS
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 
@@ -67,5 +68,15 @@ class BookActionsTest {
     assertEquals(listOf(CANCEL), snapshot.actions(ActionSubject.Book("q", "Queued", inSeries = false)))
     assertEquals(listOf(DOWNLOAD_SERIES), snapshot.actions(ActionSubject.Series("s", "Saga")))
     assertEquals(emptyList<BookAction>(), snapshot.copy(offline = true).actions(ActionSubject.Series("s", "Saga")))
+  }
+
+  @Test
+  fun `a card of Continue listening resets its progress last, online only`() {
+    val snapshot = DownloadsSnapshot(chapters = mapOf("w" to (3 to 3)))
+    val card = ActionSubject.Book("w", "Whole", inSeries = null, continueListening = true)
+
+    assertEquals(listOf(DELETE, RESET_PROGRESS), snapshot.actions(card))
+    assertEquals(listOf(DELETE), snapshot.copy(offline = true).actions(card))
+    assertEquals(listOf(DELETE), snapshot.actions(card.copy(continueListening = false)))
   }
 }

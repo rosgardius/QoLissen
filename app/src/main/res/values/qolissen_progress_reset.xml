@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="qol_progress_reset">Reset progress</string>
+  <string name="qol_progress_reset_question">Reset progress?</string>
+  <string name="qol_progress_reset_text">The progress of “%1$s” will be deleted on the server and on this device. This cannot be undone.</string>
+  <string name="qol_progress_reset_confirm">Reset</string>
+  <string name="qol_progress_reset_cancel">Cancel</string>
+  <string name="qol_progress_reset_done">Progress reset</string>
+  <string name="qol_progress_reset_failed">Could not reset the progress</string>
+</resources>

@@ -27,7 +27,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -52,7 +51,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -71,8 +69,9 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import coil3.ImageLoader
 import coil3.request.ImageRequest
-import io.github.rosgardius.qolissen.a11y.moveAccessibilityFocus
+import io.github.rosgardius.qolissen.a11y.rememberFocusAfterRemoval
 import io.github.rosgardius.qolissen.downloads.DownloadNotices
+import io.github.rosgardius.qolissen.ui.ConfirmDialog
 import io.github.rosgardius.qolissen.update.ui.ScreenLayout
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -227,7 +226,7 @@ private fun QueueTab(
   }
 
   if (confirmCancel) {
-    Confirm(
+    ConfirmDialog(
       title = stringResource(R.string.qol_downloads_cancel_all_question),
       text = stringResource(R.string.qol_downloads_cancel_all_text),
       confirm = stringResource(R.string.qol_downloads_cancel_all),
@@ -326,7 +325,7 @@ private fun DownloadedTab(
 
   if (confirmDelete) {
     val size = Formatter.formatShortFileSize(context, totalBytes)
-    Confirm(
+    ConfirmDialog(
       title = stringResource(R.string.qol_downloads_delete_all_question),
       text =
         when (queue.rows.isEmpty()) {
@@ -485,31 +484,6 @@ private fun Cover(
   )
 }
 
-@Composable
-private fun Confirm(
-  title: String,
-  text: String,
-  confirm: String,
-  onConfirm: () -> Unit,
-  onDismiss: () -> Unit,
-) {
-  AlertDialog(
-    onDismissRequest = onDismiss,
-    title = { Text(title) },
-    text = { Text(text) },
-    // both buttons in one row, composed as they stand: Material composes the confirm button first
-    confirmButton = {
-      Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        TextButton(onClick = onDismiss) { Text(stringResource(R.string.qol_downloads_no)) }
-        TextButton(onClick = {
-          onDismiss()
-          onConfirm()
-        }) { Text(confirm) }
-      }
-    },
-  )
-}
-
 /** In the middle of the page, which is one node: a touch anywhere on the page finds it. */
 @Composable
 private fun Empty(text: Int) {
@@ -525,32 +499,6 @@ private fun Empty(text: Int) {
   ) {
     Text(label, style = typography.bodyLarge, textAlign = TextAlign.Center, modifier = Modifier.padding(24.dp))
   }
-}
-
-/**
- * The screen reader's focus would fall to the top of the screen when the focused book goes away; instead it goes to
- * the node that stood before it. Returns what to call on the removal: the key of the book and the test tag of that
- * node.
- */
-@Composable
-private fun rememberFocusAfterRemoval(keys: Set<String>): (removed: String, target: String) -> Unit {
-  val view = LocalView.current
-  var pending by remember { mutableStateOf<Pair<String, String>?>(null) }
-
-  LaunchedEffect(keys, pending) {
-    val (removed, target) = pending ?: return@LaunchedEffect
-    if (removed in keys) return@LaunchedEffect
-
-    // the list and an empty page settle a little after the book goes; clearing [pending] restarts this effect, so last
-    var attempt = 0
-    while (attempt++ < FOCUS_ATTEMPTS) {
-      delay(FOCUS_STEP_MS)
-      if (view.moveAccessibilityFocus(target)) break
-    }
-    pending = null
-  }
-
-  return { removed, target -> pending = removed to target }
 }
 
 /** Outcomes of actions: a toast is spoken by every screen reader, wherever the focus is. */
@@ -576,7 +524,5 @@ private const val CANCEL_ALL_TAG = "qol_downloads_cancel_all"
 private const val DELETE_ALL_TAG = "qol_downloads_delete_all"
 private const val QUEUE_ROW_TAG = "qol_downloads_queued_"
 private const val DOWNLOADED_ROW_TAG = "qol_downloads_book_"
-private const val FOCUS_ATTEMPTS = 20
-private const val FOCUS_STEP_MS = 100L
 private val ACTIONS_WIDTH = 136.dp
 private const val ANNOUNCE_DELAY_MS = 500L

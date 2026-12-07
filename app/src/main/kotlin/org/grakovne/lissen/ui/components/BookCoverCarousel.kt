@@ -33,6 +33,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -118,8 +119,10 @@ private fun BookCoverCarouselItem(
       Modifier
         .width(width)
         .then(testTag?.let { Modifier.testTag(it) } ?: Modifier)
-        .semantics(mergeDescendants = true) { actions?.let { customActions = it.custom } }
-        .combinedClickable(
+        .semantics(mergeDescendants = true) {
+          actions?.let { customActions = it.custom }
+          actions?.testTag?.let { tag -> this.testTag = tag }
+        }.combinedClickable(
           onClickLabel = openLabel,
           role = Role.Button,
           onLongClickLabel = actions?.label,

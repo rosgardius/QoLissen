@@ -12,4 +12,5 @@ data class MediaProgressResponse(
   val isFinished: Boolean,
   val lastUpdate: Long,
   val progress: Double,
+  val id: String? = null, // QoLissen: the id of the progress itself
 )

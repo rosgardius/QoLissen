@@ -65,6 +65,12 @@ interface AudiobookshelfApiClient {
     @Path("itemId") itemId: String,
   ): Response<MediaProgressResponse>
 
+  // QoLissen: takes the id of the progress, not of the item
+  @DELETE("api/me/progress/{progressId}")
+  suspend fun dropLibraryItemProgress(
+    @Path("progressId") progressId: String,
+  ): Response<Unit>
+
   @POST("api/authorize")
   suspend fun fetchConnectionInfo(): Response<ConnectionInfoResponse>
 

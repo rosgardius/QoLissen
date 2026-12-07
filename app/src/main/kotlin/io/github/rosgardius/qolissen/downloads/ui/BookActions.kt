@@ -16,6 +16,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
@@ -37,6 +38,8 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.rosgardius.qolissen.downloads.DownloadControl
 import io.github.rosgardius.qolissen.downloads.DownloadQueue
 import io.github.rosgardius.qolissen.downloads.SeriesDownloads
+import io.github.rosgardius.qolissen.recent.ProgressReset
+import io.github.rosgardius.qolissen.ui.ConfirmDialog
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
@@ -60,7 +63,7 @@ import org.grakovne.lissen.ui.components.LissenModalBottomSheet
 import javax.inject.Inject
 
 /** What the long press on a book or a series offers. */
-enum class BookAction { DOWNLOAD, DOWNLOAD_REST, CANCEL, DOWNLOAD_SERIES, DELETE }
+enum class BookAction { DOWNLOAD, DOWNLOAD_REST, CANCEL, DOWNLOAD_SERIES, DELETE, RESET_PROGRESS }
 
 /** The state of a book's download. [inSeries] null: not known until the book is fetched. */
 data class BookDownloadState(
@@ -95,6 +98,8 @@ sealed interface ActionSubject {
     override val title: String,
     /** Null when the row does not tell (a card of "Continue listening"): the sheet asks the book. */
     val inSeries: Boolean?,
+    /** A card of "Continue listening": its progress can be reset there. */
+    val continueListening: Boolean = false,
   ) : ActionSubject
 
   data class Series(
@@ -118,8 +123,14 @@ data class DownloadsSnapshot(
 
   fun actions(subject: ActionSubject): List<BookAction> =
     when (subject) {
-      is ActionSubject.Book -> state(subject).actions
-      is ActionSubject.Series -> listOfNotNull(BookAction.DOWNLOAD_SERIES.takeIf { offline.not() })
+      is ActionSubject.Book -> {
+        state(subject).actions +
+          listOfNotNull(BookAction.RESET_PROGRESS.takeIf { subject.continueListening && offline.not() })
+      }
+
+      is ActionSubject.Series -> {
+        listOfNotNull(BookAction.DOWNLOAD_SERIES.takeIf { offline.not() })
+      }
     }
 }
 
@@ -135,6 +146,7 @@ class BookActionsViewModel
     private val control: DownloadControl,
     private val series: SeriesDownloads,
     private val preferences: LibraryPreferences,
+    private val progressReset: ProgressReset,
   ) : ViewModel() {
     private val chapters =
       database.invalidationTracker
@@ -183,6 +195,13 @@ class BookActionsViewModel
           Message(R.string.qol_downloads_toast_cancelled)
         }
 
+        action == BookAction.RESET_PROGRESS -> {
+          when (progressReset.reset(subject.itemId)) {
+            true -> Message(R.string.qol_progress_reset_done, removed = subject.itemId)
+            false -> Message(R.string.qol_progress_reset_failed)
+          }
+        }
+
         action == BookAction.DELETE -> {
           control.delete(subject.itemId)
           Message(R.string.qol_downloads_toast_deleted)
@@ -223,6 +242,8 @@ class BookActionsViewModel
     data class Message(
       val text: Int,
       val count: Int? = null,
+      /** The book whose card leaves "Continue listening": its progress is gone. */
+      val removed: String? = null,
     )
 
     private companion object {
@@ -244,6 +265,8 @@ class RowActions(
   val onLongClick: () -> Unit,
   /** Each action of the sheet on its own: Jieshuo lists them in its menu of actions. */
   val custom: List<CustomAccessibilityAction>,
+  /** Of a card of "Continue listening": the screen reader's focus is put on it when a card next to it goes. */
+  val testTag: String? = null,
 )
 
 /** Makes the actions of rows; the sheet is shown by [rememberBookActions] that made it. */
@@ -271,6 +294,7 @@ class BookActions internal constructor(
             true
           }
         },
+      testTag = (subject as? ActionSubject.Book)?.takeIf { it.continueListening }?.let { continueListeningTag(it.itemId) },
     )
   }
 
@@ -290,9 +314,15 @@ private data class Target(
 /** False where there is no Hilt to give the view model: tests of the rows in a plain activity. */
 val LocalBookActionsEnabled = staticCompositionLocalOf { true }
 
-/** Null where books have no actions (a podcast library). Shows the sheet of the row it opened. */
+/** The test tag of the card of [itemId] in "Continue listening". */
+fun continueListeningTag(itemId: String) = "$CONTINUE_LISTENING_TAG$itemId"
+
+/**
+ * Null where books have no actions (a podcast library). Shows the sheet of the row it opened, and asks before an action
+ * that cannot be undone. [onProgressReset] gets the book whose progress was reset.
+ */
 @Composable
-fun rememberBookActions(): BookActions? {
+fun rememberBookActions(onProgressReset: (String) -> Unit = {}): BookActions? {
   if (LocalBookActionsEnabled.current.not()) return null
 
   val viewModel: BookActionsViewModel = hiltViewModel()
@@ -304,9 +334,22 @@ fun rememberBookActions(): BookActions? {
   val label = stringResource(R.string.qol_book_actions)
   val names = BookAction.entries.associateWith { stringResource(it.text) }
   var target by remember { mutableStateOf<Target?>(null) }
+  var asking by remember { mutableStateOf<Pair<BookAction, ActionSubject>?>(null) }
+  val onRemoved by rememberUpdatedState(onProgressReset)
+
+  val perform: (BookAction, ActionSubject) -> Unit = { action, subject ->
+    scope.launch {
+      val message = viewModel.run(action, subject) ?: return@launch
+      message.removed?.let(onRemoved)
+      announce(context, message)
+    }
+  }
 
   val run: (BookAction, ActionSubject) -> Unit = { action, subject ->
-    scope.launch { viewModel.run(action, subject)?.let { announce(context, it) } }
+    when (action) {
+      BookAction.RESET_PROGRESS -> asking = action to subject
+      else -> perform(action, subject)
+    }
   }
 
   val open: (ActionSubject) -> Unit = { subject ->
@@ -330,6 +373,17 @@ fun rememberBookActions(): BookActions? {
         run(action, shown.subject)
       },
       onDismiss = { target = null },
+    )
+  }
+
+  asking?.let { (action, subject) ->
+    ConfirmDialog(
+      title = stringResource(R.string.qol_progress_reset_question),
+      text = stringResource(R.string.qol_progress_reset_text, subject.title),
+      confirm = stringResource(R.string.qol_progress_reset_confirm),
+      onConfirm = { perform(action, subject) },
+      onDismiss = { asking = null },
+      dismiss = stringResource(R.string.qol_progress_reset_cancel),
     )
   }
 
@@ -416,8 +470,10 @@ private val BookAction.text: Int
       BookAction.CANCEL -> R.string.qol_book_actions_cancel
       BookAction.DOWNLOAD_SERIES -> R.string.qol_groups_download_series
       BookAction.DELETE -> R.string.qol_book_actions_delete
+      BookAction.RESET_PROGRESS -> R.string.qol_progress_reset
     }
 
 private const val ACTION_TAG = "qol_book_action_"
+private const val CONTINUE_LISTENING_TAG = "qol_continue_listening_"
 
 private const val ANNOUNCE_DELAY_MS = 500L

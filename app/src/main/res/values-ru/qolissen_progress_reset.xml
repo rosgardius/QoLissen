@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="qol_progress_reset">Сбросить прогресс</string>
+  <string name="qol_progress_reset_question">Сбросить прогресс?</string>
+  <string name="qol_progress_reset_text">Прогресс книги «%1$s» будет удалён на сервере и на этом устройстве. Действие необратимо.</string>
+  <string name="qol_progress_reset_confirm">Сбросить</string>
+  <string name="qol_progress_reset_cancel">Отмена</string>
+  <string name="qol_progress_reset_done">Прогресс сброшен</string>
+  <string name="qol_progress_reset_failed">Не удалось сбросить прогресс</string>
+</resources>

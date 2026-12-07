@@ -239,6 +239,11 @@ class LibraryViewModel
       }
     }
 
+    // QoLissen: the progress of the book was reset, so it is no longer in "Continue listening"
+    fun dropRecentBook(bookId: String) {
+      _recentBooks.update { books -> books.filterNot { it.id == bookId } }
+    }
+
     companion object {
       private const val EMPTY_SEARCH = ""
       private const val PAGE_SIZE = 20
