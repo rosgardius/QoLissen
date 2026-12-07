@@ -314,7 +314,8 @@ private fun GroupCover(
             .take(3)
         }
       if (coverIds.isEmpty()) {
-        GroupDrawableCover(R.drawable.cover_fallback)
+        // the vector has no size of its own, and an Image with FillBounds fails to draw it
+        GroupDrawableCover(R.drawable.cover_fallback_png)
       } else {
         GroupCoverStack(groupId = ref.id, coverItemIds = coverIds, imageLoader = imageLoader)
       }
