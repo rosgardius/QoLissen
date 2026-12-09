@@ -1,6 +1,7 @@
 package org.grakovne.lissen.channel.common
 
 import android.content.Context
+import io.github.rosgardius.qolissen.covers.CoverDownloads
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -32,6 +33,7 @@ fun createOkHttpClient(
     }
 
   return builder
+    .dispatcher(CoverDownloads.dispatcher()) // QoLissen
     .apply { interceptors.forEach { addInterceptor(it) } }
     .addInterceptor(loggingInterceptor())
     .addInterceptor { chain -> authInterceptor(chain, session, requestHeaders) }

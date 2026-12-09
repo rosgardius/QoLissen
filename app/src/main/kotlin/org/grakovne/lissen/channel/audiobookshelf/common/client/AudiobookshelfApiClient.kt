@@ -229,6 +229,13 @@ interface AudiobookshelfApiClient {
     @Query("width") width: Int?,
   ): Response<ResponseBody>
 
+  // QoLissen: the image as it is, without resizing on the server
+  @GET("api/authors/{authorId}/image?raw=1")
+  @Streaming
+  suspend fun getAuthorImage(
+    @Path("authorId") authorId: String,
+  ): Response<ResponseBody>
+
   @GET("api/authors/{authorId}/image")
   @Streaming
   suspend fun getAuthorImage(

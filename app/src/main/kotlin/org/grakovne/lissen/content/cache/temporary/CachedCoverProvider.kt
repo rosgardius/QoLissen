@@ -1,8 +1,10 @@
 package org.grakovne.lissen.content.cache.temporary
 
 import android.content.Context
+import android.os.SystemClock
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.rosgardius.qolissen.covers.CoverCache
+import io.github.rosgardius.qolissen.covers.CoverDownloads
 import io.github.rosgardius.qolissen.covers.CoverImages
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -30,7 +32,7 @@ class CachedCoverProvider
     suspend fun provideCover(
       channel: MediaChannel,
       itemId: String,
-    ): OperationResult<File> = provide(itemId) { channel.fetchBookCover(itemId, CoverImages.COVER_SIZE) }
+    ): OperationResult<File> = provide(itemId) { channel.fetchBookCover(itemId) }
 
     suspend fun provideAuthorCover(
       channel: MediaChannel,
@@ -69,12 +71,22 @@ class CachedCoverProvider
       val dest = properties.provideCoverPath(cacheKey)
 
       return withContext(Dispatchers.IO) {
-        fetch()
-          .fold(
+        val queued = SystemClock.elapsedRealtime()
+        var started = queued
+        CoverDownloads
+          .limited {
+            started = SystemClock.elapsedRealtime()
+            fetch()
+          }.fold(
             onSuccess = { source ->
               try {
+                val fetched = SystemClock.elapsedRealtime()
                 CoverImages.prepare(source, dest, context)
                 CoverCache.added(dest, CoverCache.COVERS_LIMIT_BYTES)
+                Timber.d(
+                  "Cover $cacheKey: ${source.length() / 1024} KB in ${fetched - started} ms after ${started - queued} ms " +
+                    "in the queue, prepared in ${SystemClock.elapsedRealtime() - fetched} ms",
+                )
                 OperationResult.Success(dest)
               } catch (ex: IOException) {
                 OperationResult.Error(OperationError.InternalError, ex.message)

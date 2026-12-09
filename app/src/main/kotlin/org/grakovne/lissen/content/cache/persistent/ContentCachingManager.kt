@@ -338,7 +338,7 @@ class ContentCachingManager
 
       return withContext(Dispatchers.IO) {
         channel
-          .fetchBookCover(book.id, CoverImages.COVER_SIZE)
+          .fetchBookCover(book.id)
           .fold(
             onSuccess = { cover ->
               try {

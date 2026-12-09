@@ -159,8 +159,13 @@ class AudioBookshelfRepository
       width: Int?,
     ): OperationResult<File> =
       audioBookShelfApiService
-        .makeRequest { it.getAuthorImage(authorId = authorId, width = width) }
-        .flatMap { response ->
+        .makeRequest {
+          // QoLissen: without a width, the image as it is
+          when (width == null) {
+            true -> it.getAuthorImage(authorId = authorId)
+            false -> it.getAuthorImage(authorId = authorId, width = width)
+          }
+        }.flatMap { response ->
           withContext(Dispatchers.IO) {
             response.use { writeBounded(it, "image of author $authorId") }
           }

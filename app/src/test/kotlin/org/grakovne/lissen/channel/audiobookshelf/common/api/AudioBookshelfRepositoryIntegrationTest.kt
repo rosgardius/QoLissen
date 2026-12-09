@@ -139,7 +139,9 @@ class AudioBookshelfRepositoryIntegrationTest {
 
       val result = repository.fetchBookCover("book-1", null)
 
-      assertEquals("/api/items/book-1/cover", server.takeRequest().url.encodedPath)
+      val request = server.takeRequest()
+      assertEquals("/api/items/book-1/cover", request.url.encodedPath)
+      assertEquals("1", request.url.queryParameter("raw"))
       val success = result as OperationResult.Success
       assertEquals("cover-bytes", success.data.readText())
       assertTrue(success.data.delete())
@@ -184,6 +186,9 @@ class AudioBookshelfRepositoryIntegrationTest {
 
       val result = repository.fetchAuthorImage("author-1", null)
 
+      val request = server.takeRequest()
+      assertEquals("/api/authors/author-1/image", request.url.encodedPath)
+      assertEquals("1", request.url.queryParameter("raw"))
       val success = result as OperationResult.Success
       assertEquals("author-bytes", success.data.readText())
       assertTrue(success.data.delete())
