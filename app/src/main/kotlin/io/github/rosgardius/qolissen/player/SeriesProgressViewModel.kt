@@ -23,7 +23,7 @@ import javax.inject.Inject
 
 /**
  * The series of the playing book for the player's series line: its books in series order and, when the
- * times are shown, their durations and progress, fetched as the group screen fetches them.
+ * times are shown, their durations, fetched as the group screen fetches them.
  */
 @HiltViewModel
 class SeriesProgressViewModel

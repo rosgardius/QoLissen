@@ -46,19 +46,22 @@ data class SeriesProgress(
   }
 
   /**
-   * The whole series with the playing book at its live [current] span; null unless every other book has a
-   * duration and the playing book is one of the series.
+   * The place in the whole series: the books before the playing one count as listened and the books after it as
+   * not, whatever their own progress (they may have been heard elsewhere), and the playing book is at its live
+   * [current] span. Null unless every other book has a duration and the playing book is one of the series.
    */
   fun span(
     bookId: String,
     current: ProgressSpan,
   ): ProgressSpan? {
-    val ids = bookIds?.takeIf { bookId in it } ?: return null
-    val others = ids.filter { it != bookId }.map { facts[it] ?: return null }
+    val ids = bookIds ?: return null
+    val index = ids.indexOf(bookId).takeIf { it >= 0 } ?: return null
+    val before = ids.subList(0, index).sumOf { facts[it]?.duration ?: return null }
+    val after = ids.subList(index + 1, ids.size).sumOf { facts[it]?.duration ?: return null }
 
     return ProgressSpan(
-      elapsed = current.elapsed + others.sumOf { it.duration - it.remaining },
-      duration = current.duration + others.sumOf { it.duration },
+      elapsed = before + current.elapsed,
+      duration = before + current.duration + after,
     )
   }
 }

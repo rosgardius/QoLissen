@@ -36,20 +36,24 @@ class PlayerProgressTest {
   }
 
   @Test
-  fun `the series adds the live book to what is known of the others`() {
+  fun `the series counts the books before the live one as listened and the rest as not`() {
     val series =
       SeriesProgress(
         ref = ref,
         bookIds = listOf("a", "b", "c"),
         facts =
           mapOf(
-            "a" to BookFacts(duration = 100.0, position = 40.0, finished = true),
-            "c" to BookFacts(duration = 300.0, position = 30.0, finished = false),
+            "a" to BookFacts(duration = 100.0, position = 0.0, finished = false),
+            "c" to BookFacts(duration = 300.0, position = 300.0, finished = true),
           ),
       )
 
     assertEquals(2 to 3, series.position("b"))
-    assertEquals(ProgressSpan(100.0 + 50.0 + 30.0, 600.0), series.span("b", ProgressSpan(50.0, 200.0)))
+    assertEquals(ProgressSpan(100.0 + 50.0, 600.0), series.span("b", ProgressSpan(50.0, 200.0)))
+    assertEquals(
+      ProgressSpan(0.0, 600.0),
+      series.copy(facts = series.facts + ("b" to BookFacts(200.0, 0.0, false))).span("a", ProgressSpan(0.0, 100.0)),
+    )
   }
 
   @Test
