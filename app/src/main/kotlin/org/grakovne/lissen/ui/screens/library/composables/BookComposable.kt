@@ -31,6 +31,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.ImageLoader
 import coil3.request.ImageRequest
+import io.github.rosgardius.qolissen.covers.coversShown
 import io.github.rosgardius.qolissen.downloads.ui.RowActions
 import io.github.rosgardius.qolissen.downloads.ui.rememberBookActions
 import org.grakovne.lissen.R
@@ -105,20 +106,22 @@ fun LibraryItemRowComposable(
   ) {
     leading?.invoke()
 
-    AsyncShimmeringImage(
-      imageRequest = imageRequest,
-      imageLoader = imageLoader,
-      contentDescription = null,
-      contentScale = ContentScale.FillBounds,
-      modifier =
-        Modifier
-          .size(LibraryItemCoverSize)
-          .aspectRatio(1f)
-          .clip(RoundedCornerShape(4.dp)),
-      error = painterResource(R.drawable.cover_fallback),
-    )
+    if (coversShown()) { // QoLissen
+      AsyncShimmeringImage(
+        imageRequest = imageRequest,
+        imageLoader = imageLoader,
+        contentDescription = null,
+        contentScale = ContentScale.FillBounds,
+        modifier =
+          Modifier
+            .size(LibraryItemCoverSize)
+            .aspectRatio(1f)
+            .clip(RoundedCornerShape(4.dp)),
+        error = painterResource(R.drawable.cover_fallback),
+      )
 
-    Spacer(Modifier.width(16.dp))
+      Spacer(Modifier.width(16.dp))
+    }
 
     Column(
       Modifier

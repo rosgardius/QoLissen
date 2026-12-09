@@ -1,6 +1,7 @@
 package org.grakovne.lissen.content
 
 import android.net.Uri
+import io.github.rosgardius.qolissen.covers.CoverSetting
 import org.grakovne.lissen.channel.audiobookshelf.AudiobookshelfChannelProvider
 import org.grakovne.lissen.channel.audiobookshelf.common.api.ConditionalCache
 import org.grakovne.lissen.channel.common.ChannelAuthService
@@ -140,6 +141,7 @@ class LissenMediaProvider
 
     suspend fun fetchBookCover(bookId: String): OperationResult<File> {
       Timber.d("Fetching book cover: bookId=$bookId")
+      if (CoverSetting.off) return CoverSetting.refused() // QoLissen
       return cacheOrChannel(
         local = { localCacheRepository.fetchBookCover(bookId) },
         remote = { cachedCoverProvider.provideCover(channel = providePreferredChannel(), itemId = bookId) },
@@ -148,6 +150,7 @@ class LissenMediaProvider
 
     suspend fun fetchAuthorCover(authorId: String): OperationResult<File> {
       Timber.d("Fetching author cover: authorId=$authorId")
+      if (CoverSetting.off) return CoverSetting.refused() // QoLissen
       return cacheOrChannel(
         local = { localCacheRepository.fetchAuthorCover(authorId) },
         remote = { cachedCoverProvider.provideAuthorCover(channel = providePreferredChannel(), authorId = authorId) },

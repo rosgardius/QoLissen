@@ -60,6 +60,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import coil3.ImageLoader
 import coil3.request.ImageRequest
+import io.github.rosgardius.qolissen.covers.coversShown
 import io.github.rosgardius.qolissen.downloads.ui.DownloadsBanner
 import io.github.rosgardius.qolissen.downloads.ui.rememberBookActions
 import io.github.rosgardius.qolissen.ui.Scaffold
@@ -264,9 +265,11 @@ private fun GroupHeader(
         .padding(horizontal = 4.dp, vertical = 8.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
-    GroupCover(ref = ref, state = state, imageLoader = imageLoader)
+    if (coversShown()) {
+      GroupCover(ref = ref, state = state, imageLoader = imageLoader)
 
-    Spacer(Modifier.width(16.dp))
+      Spacer(Modifier.width(16.dp))
+    }
 
     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
       ref.subtitle?.let { Text(text = it, style = secondary) }

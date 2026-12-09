@@ -11,6 +11,10 @@ import dagger.multibindings.IntoSet
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import org.grakovne.lissen.common.RunningComponent
 import org.grakovne.lissen.content.cache.temporary.ShortTermCacheStorageProperties
@@ -21,7 +25,8 @@ import javax.inject.Singleton
 
 /**
  * Tidies the cover caches at every start, off the main thread: drops covers cached in the earlier full-size
- * format once, deletes leftovers of interrupted work and brings the caches within their limits.
+ * format once, deletes leftovers of interrupted work and brings the caches within their limits. While covers
+ * are off ([CoverSetting]), the caches are deleted, at start and when covers are switched off.
  */
 @Singleton
 class CoverCacheStartup
@@ -32,10 +37,28 @@ class CoverCacheStartup
   ) : RunningComponent {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+    // before any running component starts: they may ask for covers
+    init {
+      CoverSetting.init(context)
+    }
+
     override fun onCreate() {
       scope.launch {
         runCatching { tidy() }.onFailure { Timber.w(it, "Unable to tidy the cover caches") }
       }
+
+      CoverSetting
+        .enabled(context)
+        .drop(1)
+        .filter { !it }
+        .onEach { runCatching { dropCaches() }.onFailure { e -> Timber.w(e, "Unable to drop the cover caches") } }
+        .launchIn(scope)
+    }
+
+    private fun dropCaches() {
+      properties.provideCoverCacheFolder().also(CoverCache::forget).deleteRecursively()
+      properties.provideGroupCoverCacheFolder().also(CoverCache::forget).deleteRecursively()
+      Timber.d("Dropped the cover caches: covers are off")
     }
 
     private fun tidy() {
@@ -48,6 +71,12 @@ class CoverCacheStartup
         groupCovers.deleteRecursively()
         prefs.edit { putInt(KEY_FORMAT, FORMAT) }
         Timber.d("Dropped the cover caches of an earlier format")
+      }
+
+      if (CoverSetting.off) {
+        dropCaches()
+        deleteDownloadLeftovers(context.cacheDir)
+        return
       }
 
       val deleted =

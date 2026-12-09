@@ -30,6 +30,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.ImageLoader
 import coil3.request.ImageRequest
+import io.github.rosgardius.qolissen.covers.coversShown
 import org.grakovne.lissen.R
 import org.grakovne.lissen.domain.DetailedItem
 import org.grakovne.lissen.domain.LibraryType
@@ -83,16 +84,18 @@ fun TrackDetailsComposable(
     horizontalAlignment = Alignment.CenterHorizontally,
     modifier = modifier,
   ) {
-    BookCover(
-      book = book,
-      imageLoader = imageLoader,
-      modifier =
-        Modifier
-          .heightIn(max = maxImageHeight)
-          .aspectRatio(1f),
-    )
+    if (coversShown()) { // QoLissen
+      BookCover(
+        book = book,
+        imageLoader = imageLoader,
+        modifier =
+          Modifier
+            .heightIn(max = maxImageHeight)
+            .aspectRatio(1f),
+      )
 
-    Spacer(modifier = Modifier.height(12.dp))
+      Spacer(modifier = Modifier.height(12.dp))
+    }
 
     Text(
       text = book?.title.orEmpty(),

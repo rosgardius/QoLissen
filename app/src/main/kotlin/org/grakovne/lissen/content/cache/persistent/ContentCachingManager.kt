@@ -3,6 +3,7 @@ package org.grakovne.lissen.content.cache.persistent
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.rosgardius.qolissen.covers.CoverImages
+import io.github.rosgardius.qolissen.covers.CoverSetting
 import io.github.rosgardius.qolissen.downloads.BookBytes
 import io.github.rosgardius.qolissen.downloads.DownloadLeftovers
 import io.github.rosgardius.qolissen.downloads.DownloadPause
@@ -117,7 +118,7 @@ class ContentCachingManager
       }
 
       if (!recorded) cacheBookCover(mediaItem, channel)
-      cacheAuthorImages(mediaItem, channel)
+      if (CoverSetting.on) cacheAuthorImages(mediaItem, channel) // QoLissen
       // the library list is retried with the next book
       cacheLibraries(channel)
 
@@ -332,6 +333,7 @@ class ContentCachingManager
       book: DetailedItem,
       channel: MediaChannel,
     ): CacheState {
+      if (CoverSetting.off) return CacheState(CacheStatus.Completed) // QoLissen
       val file = properties.provideBookCoverPath(book.id)
 
       return withContext(Dispatchers.IO) {

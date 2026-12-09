@@ -58,6 +58,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.ImageLoader
 import coil3.request.ImageRequest
+import io.github.rosgardius.qolissen.covers.coversShown
 import org.grakovne.lissen.R
 import org.grakovne.lissen.common.snapProgress
 import org.grakovne.lissen.common.withHaptic
@@ -169,20 +170,22 @@ fun MiniPlayerComposable(
               .build()
           }
 
-        AsyncShimmeringImage(
-          imageRequest = imageRequest,
-          imageLoader = imageLoader,
-          contentDescription = null,
-          contentScale = ContentScale.FillBounds,
-          modifier =
-            Modifier
-              .size(48.dp)
-              .aspectRatio(1f)
-              .clip(RoundedCornerShape(4.dp)),
-          error = painterResource(R.drawable.cover_fallback),
-        )
+        if (coversShown()) { // QoLissen
+          AsyncShimmeringImage(
+            imageRequest = imageRequest,
+            imageLoader = imageLoader,
+            contentDescription = null,
+            contentScale = ContentScale.FillBounds,
+            modifier =
+              Modifier
+                .size(48.dp)
+                .aspectRatio(1f)
+                .clip(RoundedCornerShape(4.dp)),
+            error = painterResource(R.drawable.cover_fallback),
+          )
 
-        Spacer(modifier = Modifier.width(16.dp))
+          Spacer(modifier = Modifier.width(16.dp))
+        }
 
         Column(
           modifier = Modifier.weight(1f),

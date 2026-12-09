@@ -12,6 +12,7 @@ import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSession.MediaItemsWithStartPosition
 import dagger.hilt.android.AndroidEntryPoint
+import io.github.rosgardius.qolissen.covers.CoverSetting
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
@@ -250,7 +251,7 @@ class PlaybackService : MediaLibraryService() {
                 .setArtist(book.title)
                 .setIsBrowsable(false)
                 .setIsPlayable(true)
-                .setArtworkUri(ExternalCoverProvider.bookCoverUri(book.id))
+                .setArtworkUri(ExternalCoverProvider.bookCoverUri(book.id).takeIf { CoverSetting.on }) // QoLissen
                 .setMediaType(MediaMetadata.MEDIA_TYPE_AUDIO_BOOK_CHAPTER)
                 .setExtras(Bundle().apply { putLong(CHAPTER_START_MS, (chapter.start * 1000).toLong()) })
                 .build(),

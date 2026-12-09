@@ -65,6 +65,7 @@ import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.collectAsLazyPagingItems
 import coil3.ImageLoader
 import coil3.request.ImageRequest
+import io.github.rosgardius.qolissen.covers.coversShown
 import io.github.rosgardius.qolissen.ui.Scaffold
 import kotlinx.coroutines.launch
 import org.grakovne.lissen.R
@@ -241,20 +242,22 @@ private fun CachedItemComposable(
   ) {
     Column {
       Row(verticalAlignment = Alignment.CenterVertically) {
-        AsyncShimmeringImage(
-          imageRequest = imageRequest,
-          imageLoader = imageLoader,
-          contentDescription = null,
-          contentScale = ContentScale.FillBounds,
-          modifier =
-            Modifier
-              .size(64.dp)
-              .aspectRatio(1f)
-              .clip(RoundedCornerShape(4.dp)),
-          error = painterResource(R.drawable.cover_fallback),
-        )
+        if (coversShown()) { // QoLissen
+          AsyncShimmeringImage(
+            imageRequest = imageRequest,
+            imageLoader = imageLoader,
+            contentDescription = null,
+            contentScale = ContentScale.FillBounds,
+            modifier =
+              Modifier
+                .size(64.dp)
+                .aspectRatio(1f)
+                .clip(RoundedCornerShape(4.dp)),
+            error = painterResource(R.drawable.cover_fallback),
+          )
 
-        Spacer(Modifier.width(spacing))
+          Spacer(Modifier.width(spacing))
+        }
 
         Column(modifier = Modifier.weight(1f)) {
           Row(

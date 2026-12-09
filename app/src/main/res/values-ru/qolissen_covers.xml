@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="qol_covers_setting_title">Обложки</string>
+    <string name="qol_covers_setting_description">Загружать и показывать обложки книг, серий и авторов. Без них списки и плеер состоят только из текста, а обложки не тратят трафик и место</string>
+</resources>

@@ -8,6 +8,7 @@ import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.state.updateAppWidgetState
 import androidx.media3.common.util.UnstableApi
 import dagger.hilt.android.qualifiers.ApplicationContext
+import io.github.rosgardius.qolissen.covers.CoverSetting
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -93,6 +94,7 @@ class PlayerWidgetStateService
     private var coverCache: Pair<String, File>? = null
 
     internal suspend fun provideCover(bookId: String): File? {
+      if (CoverSetting.off) return null // QoLissen
       coverCache
         ?.takeIf { it.first == bookId }
         ?.let { return it.second }

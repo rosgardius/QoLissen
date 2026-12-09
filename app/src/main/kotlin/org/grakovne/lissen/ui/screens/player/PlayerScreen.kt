@@ -64,6 +64,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.withResumed
 import coil3.ImageLoader
 import io.github.rosgardius.qolissen.autoplay.FollowSeriesAutoplay
+import io.github.rosgardius.qolissen.covers.coversShown
 import io.github.rosgardius.qolissen.player.PlayerProgressLines
 import io.github.rosgardius.qolissen.ui.Scaffold
 import org.grakovne.lissen.R
@@ -571,31 +572,33 @@ private fun PlayerArtworkAndControlsWide(
     verticalArrangement = Arrangement.Center,
     modifier = modifier.testTag("playerArtworkPane"),
   ) {
-    BoxWithConstraints(
-      modifier =
-        Modifier
-          .weight(1f, fill = false)
-          .fillMaxWidth(),
-      contentAlignment = Alignment.Center,
-    ) {
-      val side = minOf(maxWidth, maxHeight)
+    if (coversShown()) { // QoLissen
+      BoxWithConstraints(
+        modifier =
+          Modifier
+            .weight(1f, fill = false)
+            .fillMaxWidth(),
+        contentAlignment = Alignment.Center,
+      ) {
+        val side = minOf(maxWidth, maxHeight)
 
-      if (side >= 110.dp) {
-        if (isPlaybackReady) {
-          BookCover(
-            book = playingBook,
-            imageLoader = imageLoader,
-            modifier = Modifier.size(side),
-          )
-        } else {
-          BookCoverPlaceholder(
-            modifier = Modifier.size(side),
-          )
+        if (side >= 110.dp) {
+          if (isPlaybackReady) {
+            BookCover(
+              book = playingBook,
+              imageLoader = imageLoader,
+              modifier = Modifier.size(side),
+            )
+          } else {
+            BookCoverPlaceholder(
+              modifier = Modifier.size(side),
+            )
+          }
         }
       }
-    }
 
-    Spacer(modifier = Modifier.height(8.dp))
+      Spacer(modifier = Modifier.height(8.dp))
+    }
 
     Text(
       text = playingBook?.title ?: bookTitle,

@@ -41,6 +41,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.ImageLoader
 import coil3.request.ImageRequest
+import io.github.rosgardius.qolissen.covers.coversShown
 import io.github.rosgardius.qolissen.downloads.ui.RowActions
 import io.github.rosgardius.qolissen.groups.groupChevron
 import kotlinx.coroutines.delay
@@ -96,9 +97,11 @@ fun <T> LibraryGroupComposable(
           .padding(horizontal = 4.dp, vertical = 8.dp),
       verticalAlignment = Alignment.CenterVertically,
     ) {
-      cover()
+      if (coversShown()) { // QoLissen
+        cover()
 
-      Spacer(Modifier.width(16.dp))
+        Spacer(Modifier.width(16.dp))
+      }
 
       Column(Modifier.weight(1f)) {
         Text(

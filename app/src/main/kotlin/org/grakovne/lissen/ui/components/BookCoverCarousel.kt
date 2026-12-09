@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import coil3.ImageLoader
 import coil3.request.ImageRequest
 import coil3.request.crossfade
+import io.github.rosgardius.qolissen.covers.coversShown
 import io.github.rosgardius.qolissen.downloads.ui.RowActions
 import org.grakovne.lissen.R
 import org.grakovne.lissen.ui.adaptive.recentBookItemWidth
@@ -132,24 +133,26 @@ private fun BookCoverCarouselItem(
     Column(
       modifier = Modifier.fillMaxWidth(),
     ) {
-      Box(
-        modifier =
-          Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
-            .aspectRatio(1f),
-      ) {
-        AsyncShimmeringImage(
-          imageRequest = imageRequest,
-          imageLoader = imageLoader,
-          contentDescription = null,
-          contentScale = ContentScale.FillBounds,
+      if (coversShown()) { // QoLissen
+        Box(
           modifier =
             Modifier
               .fillMaxWidth()
-              .clip(RoundedCornerShape(8.dp)),
-          error = painterResource(R.drawable.cover_fallback),
-        )
+              .clip(RoundedCornerShape(8.dp))
+              .aspectRatio(1f),
+        ) {
+          AsyncShimmeringImage(
+            imageRequest = imageRequest,
+            imageLoader = imageLoader,
+            contentDescription = null,
+            contentScale = ContentScale.FillBounds,
+            modifier =
+              Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(8.dp)),
+            error = painterResource(R.drawable.cover_fallback),
+          )
+        }
       }
 
       when (book.progress) {

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- QoLissen: the switch of covers. Translated to Russian only; other languages fall back to English. -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <string name="qol_covers_setting_title">Covers</string>
+    <string name="qol_covers_setting_description">Download and show the covers of books, series and authors. Off, lists and the player are text only and covers take no traffic or space</string>
+</resources>

@@ -1,6 +1,7 @@
 package org.grakovne.lissen.content.cache.temporary
 
 import io.github.rosgardius.qolissen.covers.CoverCache
+import io.github.rosgardius.qolissen.covers.CoverSetting
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -33,6 +34,7 @@ class GroupCoverProvider
       groupId: String,
       coverItemIds: List<String>,
     ): OperationResult<File> {
+      if (CoverSetting.off) return CoverSetting.refused() // QoLissen
       val key = cacheKey(groupId, coverItemIds)
       val lock = locks.computeIfAbsent(key) { Mutex() }
 

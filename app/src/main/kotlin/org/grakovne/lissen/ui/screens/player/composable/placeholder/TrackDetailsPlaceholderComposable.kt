@@ -26,6 +26,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.valentinilk.shimmer.shimmer
+import io.github.rosgardius.qolissen.covers.coversShown
 import org.grakovne.lissen.R
 
 @Composable
@@ -52,14 +53,16 @@ fun TrackDetailsPlaceholderComposable(
     horizontalAlignment = Alignment.CenterHorizontally,
     modifier = modifier,
   ) {
-    BookCoverPlaceholder(
-      modifier =
-        Modifier
-          .heightIn(max = maxImageHeight)
-          .aspectRatio(1f),
-    )
+    if (coversShown()) { // QoLissen
+      BookCoverPlaceholder(
+        modifier =
+          Modifier
+            .heightIn(max = maxImageHeight)
+            .aspectRatio(1f),
+      )
 
-    Spacer(modifier = Modifier.height(12.dp))
+      Spacer(modifier = Modifier.height(12.dp))
+    }
 
     Text(
       text = bookTitle,

@@ -13,6 +13,7 @@ import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import dagger.hilt.android.qualifiers.ApplicationContext
+import io.github.rosgardius.qolissen.covers.CoverSetting
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -625,7 +626,7 @@ class MediaLibraryTree
             .setArtist(artist)
             .setIsBrowsable(isBrowsable)
             .setIsPlayable(isPlayable)
-            .setArtworkUri(imageUri)
+            .setArtworkUri(imageUri?.takeIf { CoverSetting.on }) // QoLissen
             .setMediaType(mediaType)
             .build(),
         ).build()

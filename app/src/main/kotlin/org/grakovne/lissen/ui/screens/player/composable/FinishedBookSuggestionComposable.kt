@@ -30,6 +30,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.ImageLoader
 import coil3.request.ImageRequest
+import io.github.rosgardius.qolissen.covers.coversShown
 import org.grakovne.lissen.R
 import org.grakovne.lissen.domain.Book
 import org.grakovne.lissen.domain.DetailedItem
@@ -146,19 +147,21 @@ private fun FinishedBookRow(
     }
 
   Row(verticalAlignment = Alignment.CenterVertically) {
-    AsyncShimmeringImage(
-      imageRequest = imageRequest,
-      imageLoader = imageLoader,
-      contentDescription = null,
-      contentScale = ContentScale.FillBounds,
-      modifier =
-        Modifier
-          .size(64.dp)
-          .clip(RoundedCornerShape(6.dp)),
-      error = painterResource(R.drawable.cover_fallback),
-    )
+    if (coversShown()) { // QoLissen
+      AsyncShimmeringImage(
+        imageRequest = imageRequest,
+        imageLoader = imageLoader,
+        contentDescription = null,
+        contentScale = ContentScale.FillBounds,
+        modifier =
+          Modifier
+            .size(64.dp)
+            .clip(RoundedCornerShape(6.dp)),
+        error = painterResource(R.drawable.cover_fallback),
+      )
 
-    Spacer(Modifier.width(16.dp))
+      Spacer(Modifier.width(16.dp))
+    }
 
     Column(Modifier.weight(1f)) {
       Text(

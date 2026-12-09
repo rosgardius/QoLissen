@@ -70,6 +70,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import coil3.ImageLoader
 import coil3.request.ImageRequest
 import io.github.rosgardius.qolissen.a11y.rememberFocusAfterRemoval
+import io.github.rosgardius.qolissen.covers.coversShown
 import io.github.rosgardius.qolissen.downloads.DownloadNotices
 import io.github.rosgardius.qolissen.ui.ConfirmDialog
 import io.github.rosgardius.qolissen.update.ui.ScreenLayout
@@ -196,8 +197,10 @@ private fun QueueTab(
               .clearAndSetSemantics { contentDescription = "${row.title}, ${row.status}" },
           verticalAlignment = Alignment.CenterVertically,
         ) {
-          Cover(row.itemId, imageLoader, localOnly = false, size = 48.dp)
-          Spacer(Modifier.width(12.dp))
+          if (coversShown()) {
+            Cover(row.itemId, imageLoader, localOnly = false, size = 48.dp)
+            Spacer(Modifier.width(12.dp))
+          }
           Column {
             Text(row.title, style = typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(row.status, style = typography.bodyMedium, color = colorScheme.onBackground.copy(alpha = 0.7f))
@@ -388,9 +391,11 @@ private fun DownloadedBook(
             }.padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
       ) {
-        Cover(book.id, imageLoader, localOnly = true, size = 56.dp)
+        if (coversShown()) {
+          Cover(book.id, imageLoader, localOnly = true, size = 56.dp)
 
-        Spacer(Modifier.width(12.dp))
+          Spacer(Modifier.width(12.dp))
+        }
 
         Column(modifier = Modifier.weight(1f)) {
           Text(
