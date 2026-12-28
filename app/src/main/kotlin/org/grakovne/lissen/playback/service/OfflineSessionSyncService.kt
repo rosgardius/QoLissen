@@ -27,7 +27,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.coroutines.cancellation.CancellationException
 
-/** Uploads completed offline playback sessions while the device is online and logged in. */
+/** Uploads completed offline playback sessions and pending finished marks while the device is online and logged in. */
 @Singleton
 class OfflineSessionSyncService
   @Inject
@@ -75,7 +75,11 @@ class OfflineSessionSyncService
     }
 
     /** For a logout: there is no account left to upload the rows to. */
-    fun dropAllSessions(): Job = scope.launch { offlineSessions.dropAll() }
+    fun dropAllSessions(): Job =
+      scope.launch {
+        offlineSessions.dropAll()
+        mediaProvider.dropFinishedMarks()
+      }
 
     /** Retries are limited by connectivity, not by count: losing the network cancels this. */
     private suspend fun retryUntilSettled() {
@@ -86,7 +90,7 @@ class OfflineSessionSyncService
       }
     }
 
-    private suspend fun attemptUpload(): Boolean =
+    internal suspend fun attemptUpload(): Boolean =
       try {
         uploadOnceLocked(excluding = syncState.value.localSession?.sessionId)
       } catch (cancelled: CancellationException) {
@@ -96,7 +100,14 @@ class OfflineSessionSyncService
         false
       }
 
-    internal suspend fun uploadOnceLocked(excluding: String?): Boolean = uploadLock.withLock { uploadOnce(excluding) }
+    internal suspend fun uploadOnceLocked(excluding: String?): Boolean =
+      uploadLock.withLock {
+        // the sessions drop the marks on the server
+        val sessionsPending = uploadOnce(excluding)
+        val marksPending = mediaProvider.uploadFinishedMarks().any { it.isTransient() }
+
+        sessionsPending || marksPending
+      }
 
     /** True when a later attempt may still succeed. The pass stops at the first transient failure and skips permanent ones. */
     internal suspend fun uploadOnce(excluding: String?): Boolean {

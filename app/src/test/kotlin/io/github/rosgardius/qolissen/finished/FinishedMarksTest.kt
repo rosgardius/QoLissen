@@ -15,7 +15,10 @@ import org.grakovne.lissen.channel.common.OperationResult
 import org.grakovne.lissen.content.LissenMediaProvider
 import org.grakovne.lissen.content.cache.persistent.api.CachedBookRepository
 import org.grakovne.lissen.content.cache.persistent.dao.CachedBookDao
+import org.grakovne.lissen.content.cache.persistent.dao.CachedFinishedMarkDao
+import org.grakovne.lissen.content.cache.persistent.entity.CachedFinishedMarkEntity
 import org.grakovne.lissen.domain.Book
+import org.grakovne.lissen.domain.FinishedMarkSyncState
 import org.grakovne.lissen.domain.MediaProgress
 import org.grakovne.lissen.playback.MediaRepository
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -28,14 +31,16 @@ class FinishedMarksTest {
   private val mediaProvider = mockk<LissenMediaProvider>()
   private val cachedBooks = mockk<CachedBookRepository>()
   private val books = mockk<CachedBookDao>(relaxed = true)
+  private val ownMarks = mockk<CachedFinishedMarkDao>(relaxed = true)
   private val player = mockk<MediaRepository>()
 
-  private val marks = FinishedMarks(api, repository, mediaProvider, cachedBooks, books, player)
+  private val marks = FinishedMarks(api, repository, mediaProvider, cachedBooks, books, ownMarks, player)
 
   @BeforeEach
   fun setUp() {
     every { player.playingBook } returns MutableStateFlow(null)
     coEvery { cachedBooks.fetchMediaProgress(any()) } returns null
+    coEvery { ownMarks.fetchByLibraryItemId(any()) } returns null
     coEvery { api.makeRequest<Unit>(any()) } returns OperationResult.Success(Unit)
     serverHas()
   }
@@ -97,6 +102,28 @@ class FinishedMarksTest {
     }
 
   @Test
+  fun `a mark dropped in the player does not undo a later one`() =
+    runTest {
+      coEvery { ownMarks.fetchByLibraryItemId("a") } returns dropped
+
+      marks.markBook("a")
+
+      coVerify { ownMarks.delete("a", FinishedMarkSyncState.PENDING_DELETE) }
+      coVerify(exactly = 0) { ownMarks.upsert(any()) }
+    }
+
+  @Test
+  fun `a mark dropped in the player stays when the server refuses`() =
+    runTest {
+      coEvery { ownMarks.fetchByLibraryItemId("a") } returns dropped
+      coEvery { api.makeRequest<Unit>(any()) } returns OperationResult.Error(OperationError.NetworkError)
+
+      marks.markBook("a")
+
+      coVerify { ownMarks.upsert(dropped) }
+    }
+
+  @Test
   fun `a book listened to again after the end counts as unfinished`() {
     val positions =
       unfinishedPositions(
@@ -107,6 +134,8 @@ class FinishedMarksTest {
 
     assertEquals(mapOf("a" to 30.0), positions)
   }
+
+  private val dropped = CachedFinishedMarkEntity("a", 100.0, 900.0, 1, FinishedMarkSyncState.PENDING_DELETE)
 
   private fun serverHas(vararg progress: MediaProgressResponse) {
     coEvery { repository.fetchUserInfoResponse() } returns OperationResult.Success(UserResponse(progress.toList()))

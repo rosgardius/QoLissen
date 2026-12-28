@@ -12,11 +12,13 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 import org.grakovne.lissen.channel.audiobookshelf.common.api.AudioBookShelfApiService
 import org.grakovne.lissen.channel.audiobookshelf.common.api.AudioBookshelfRepository
+import org.grakovne.lissen.channel.audiobookshelf.common.model.MediaProgressUpdateRequest
 import org.grakovne.lissen.channel.audiobookshelf.common.model.playback.FinishedProgressRequest
 import org.grakovne.lissen.channel.common.OperationResult
 import org.grakovne.lissen.content.LissenMediaProvider
 import org.grakovne.lissen.content.cache.persistent.api.CachedBookRepository
 import org.grakovne.lissen.content.cache.persistent.dao.CachedBookDao
+import org.grakovne.lissen.content.cache.persistent.dao.CachedFinishedMarkDao
 import org.grakovne.lissen.content.cache.persistent.entity.MediaProgressEntity
 import org.grakovne.lissen.domain.LibraryType
 import org.grakovne.lissen.domain.MediaProgress
@@ -38,6 +40,7 @@ class FinishedMarks
     private val mediaProvider: LissenMediaProvider,
     private val cachedBooks: CachedBookRepository,
     private val books: CachedBookDao,
+    private val ownMarks: CachedFinishedMarkDao,
     private val player: MediaRepository,
   ) {
     sealed interface Outcome {
@@ -103,7 +106,7 @@ class FinishedMarks
         val positions = unfinishedPositions(itemIds, remote, local)
 
         if (positions.isNotEmpty()) {
-          if (send(positions.keys).not()) return@withContext Outcome.Failed
+          if (ownMarks.withoutMarks(positions.keys) { send(positions.keys) }.not()) return@withContext Outcome.Failed
 
           val now = System.currentTimeMillis()
           positions.forEach { (id, position) -> books.upsertMediaProgress(MediaProgressEntity(id, position, true, now)) }
@@ -120,12 +123,10 @@ class FinishedMarks
 
     // the batch answers 200 even when a book was refused, so one book goes on its own
     private suspend fun send(itemIds: Set<String>): Boolean {
-      val requests = itemIds.map { FinishedProgressRequest(it) }
-
       val sent =
-        when (val single = requests.singleOrNull()) {
-          null -> api.makeRequest { it.markLibraryItemsFinished(requests) }
-          else -> api.makeRequest { it.markLibraryItemFinished(single.libraryItemId, single) }
+        when (val single = itemIds.singleOrNull()) {
+          null -> api.makeRequest { client -> client.markLibraryItemsFinished(itemIds.map { FinishedProgressRequest(it) }) }
+          else -> api.makeRequest { it.updateLibraryItemProgress(single, MediaProgressUpdateRequest(isFinished = true)) }
         }
 
       return sent is OperationResult.Success

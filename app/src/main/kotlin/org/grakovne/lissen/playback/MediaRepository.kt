@@ -8,20 +8,26 @@ import io.github.rosgardius.qolissen.downloads.PlayingChapterAvailability
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.grakovne.lissen.common.EpisodeOrderingConfiguration
 import org.grakovne.lissen.content.LissenMediaProvider
 import org.grakovne.lissen.content.ordering.ReorderPlanner
 import org.grakovne.lissen.domain.Bookmark
-import org.grakovne.lissen.domain.CurrentEpisodeTimerOption
+import org.grakovne.lissen.domain.ChaptersTimerOption
 import org.grakovne.lissen.domain.DetailedItem
 import org.grakovne.lissen.domain.DetailedItem.Companion.same
 import org.grakovne.lissen.domain.DurationTimerOption
@@ -32,6 +38,7 @@ import org.grakovne.lissen.persistence.preferences.PlaybackPreferences
 import org.grakovne.lissen.playback.autoskip.AutoSkipPreferences
 import org.grakovne.lissen.playback.autoskip.PlaybackSteps
 import org.grakovne.lissen.playback.service.DefaultTimerActivator
+import org.grakovne.lissen.playback.service.calculateChapterIndex
 import timber.log.Timber
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -59,6 +66,11 @@ class MediaRepository
     private val _timerOption = MutableStateFlow<TimerOption?>(null)
     val timerOption: StateFlow<TimerOption?> = _timerOption.asStateFlow()
 
+    // the chapter a chapters timer must reach, by id so reordering the book does not move it;
+    // re-arms keep it, only a fresh choice or an explicit chapter pick moves it
+    private var timerTargetChapterId: String? = null
+    private var retargetChaptersTimer = false
+
     private val _timerRemaining = MutableStateFlow<Long?>(null)
     val timerRemaining: StateFlow<Long?> = _timerRemaining.asStateFlow()
 
@@ -71,6 +83,13 @@ class MediaRepository
 
     private val _playingBook = MutableStateFlow<DetailedItem?>(null)
     val playingBook: StateFlow<DetailedItem?> = _playingBook.asStateFlow()
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val markedFinished: Flow<Boolean> =
+      playingBook
+        .map { it?.id }
+        .distinctUntilChanged()
+        .flatMapLatest { id -> id?.let { mediaChannel.finishedFlow(it) } ?: flowOf(false) }
 
     private val _finishedBook = MutableStateFlow<DetailedItem?>(null)
     val finishedBook: StateFlow<DetailedItem?> = _finishedBook.asStateFlow()
@@ -141,7 +160,11 @@ class MediaRepository
 
           updateProgressWhenReady()
 
-          if (byPlayback.not()) adjustTimer(totalPosition.value)
+          when (byPlayback) {
+            true -> shrinkChaptersOption(totalPosition.value)
+            false -> adjustTimer(totalPosition.value, retarget = retargetChaptersTimer)
+          }
+          retargetChaptersTimer = false
         }
 
         override fun onEnded() {
@@ -224,23 +247,22 @@ class MediaRepository
 
       when (timerOption) {
         is DurationTimerOption -> {
+          timerTargetChapterId = null
           scheduleServiceTimer(timerOption.duration * 60.0, timerOption)
         }
 
-        is CurrentEpisodeTimerOption -> {
+        is ChaptersTimerOption -> {
           val book = playingBook.value ?: return
-          val delay =
-            PlaybackGeometry.remainingInChapter(
-              book = book,
-              totalPosition = position ?: totalPosition.value,
-              speed = preferences.getPlaybackSpeed(),
-              autoSkip = autoSkipPreferences.get(book.id),
-            ) ?: return
+          val position = position ?: totalPosition.value
+          val effective = effectiveChapters(book, position, timerOption.chapters)
+          if (effective != timerOption.chapters) _timerOption.value = ChaptersTimerOption(effective)
 
-          scheduleServiceTimer(delay, timerOption)
+          timerTargetChapterId = targetChapterId(book, position, effective)
+          scheduleChaptersTimer(book, position, effective)
         }
 
         null -> {
+          timerTargetChapterId = null
           cancelServiceTimer()
         }
       }
@@ -260,7 +282,7 @@ class MediaRepository
 
       when (chapter) {
         null -> Timber.w("Unable to set chapter index=$index for ${book.id}: no such chapter")
-        else -> seekTo(chapter.start)
+        else -> seekTo(chapter.start, retarget = true)
       }
     }
 
@@ -357,6 +379,7 @@ class MediaRepository
           onSuccess = {
             startPreparingPlayback(chapterId?.let { id -> it.openedAt(id) } ?: it)
             playingBookmarks.refreshFromServerAsync()
+            scope.launch { updateFinished() }
             true
           },
           onFailure = {
@@ -422,6 +445,11 @@ class MediaRepository
 
       plan.item.progress?.let { _totalPosition.value = it.currentTime }
       updateCurrentTrackData()
+
+      // the chapters are in a new order now, so a chapters timer is counted again from here
+      if (_timerOption.value is ChaptersTimerOption) {
+        adjustTimer(totalPosition.value, retarget = true)
+      }
 
       return true
     }
@@ -505,6 +533,12 @@ class MediaRepository
         queueBuildingItemId = null
         _isPlaybackReady.value = true
         playingBookmarks.refreshFromServerAsync()
+        scope.launch { updateFinished() }
+
+        // a re-registration of the same book in a new order invalidates the timer's target
+        if (current?.id == book.id && _timerOption.value is ChaptersTimerOption) {
+          adjustTimer(totalPosition.value, retarget = true)
+        }
       }
     }
 
@@ -517,6 +551,16 @@ class MediaRepository
     suspend fun dropBookmark(bookmark: Bookmark) = playingBookmarks.drop(bookmark)
 
     suspend fun updateBookmarks() = playingBookmarks.refreshFromServer()
+
+    suspend fun setFinished(finished: Boolean) {
+      val book = _playingBook.value ?: return
+      mediaChannel.setFinished(book, finished, _totalPosition.value)
+    }
+
+    suspend fun updateFinished() {
+      val book = _playingBook.value ?: return
+      withContext(ioDispatcher) { mediaChannel.updateFinished(book) }
+    }
 
     @VisibleForTesting
     fun release() {
@@ -597,6 +641,7 @@ class MediaRepository
     private fun seekTo(
       position: Double,
       step: Boolean = false,
+      retarget: Boolean = false,
     ) {
       val book = playingBook.value ?: return
 
@@ -611,6 +656,8 @@ class MediaRepository
         return
       }
 
+      // set only once the seek is accepted, so a refused seek cannot poison the next one
+      if (retarget) retargetChaptersTimer = true
       mainThread.run {
         if (step) steps.expect(target.chapterIndex, target.chapterPositionMs)
         player.seekTo(target.chapterIndex, target.chapterPositionMs)
@@ -620,14 +667,83 @@ class MediaRepository
 
     fun refreshTimer() = adjustTimer(totalPosition.value)
 
-    private fun adjustTimer(position: Double) {
-      when (val option = _timerOption.value) {
-        is CurrentEpisodeTimerOption -> {
-          updateTimer(timerOption = option, position = position)
+    // a chapter that simply played through: the countdown keeps running, only the
+    // visible count shrinks to the chapters left to the target
+    private fun shrinkChaptersOption(position: Double) {
+      val option = _timerOption.value as? ChaptersTimerOption ?: return
+      val remaining = remainingToTarget(position) ?: return
+      if (remaining != option.chapters) _timerOption.value = ChaptersTimerOption(remaining)
+    }
+
+    private fun adjustTimer(
+      position: Double,
+      retarget: Boolean = false,
+    ) {
+      val option = _timerOption.value as? ChaptersTimerOption ?: return
+      val book = playingBook.value ?: return
+
+      val remaining =
+        if (retarget) {
+          null
+        } else {
+          remainingToTarget(position)
         }
 
-        is DurationTimerOption, null -> {}
+      if (remaining == null) {
+        val effective = effectiveChapters(book, position, option.chapters)
+        if (effective != option.chapters) _timerOption.value = ChaptersTimerOption(effective)
+
+        timerTargetChapterId = targetChapterId(book, position, effective)
+        scheduleChaptersTimer(book, position, effective)
+        return
       }
+
+      if (remaining != option.chapters) _timerOption.value = ChaptersTimerOption(remaining)
+
+      scheduleChaptersTimer(book, position, remaining)
+    }
+
+    private fun remainingToTarget(position: Double): Int? {
+      val book = playingBook.value ?: return null
+      val targetIndex = book.chapters.indexOfFirst { it.id == timerTargetChapterId }.takeIf { it >= 0 } ?: return null
+
+      return (targetIndex - calculateChapterIndex(book, position) + 1).coerceAtLeast(1)
+    }
+
+    // a count past the chapters left would leave the timer believing the target chapter
+    // is still ahead, so the outro of the last chapter would not be held
+    private fun effectiveChapters(
+      book: DetailedItem,
+      position: Double,
+      chapters: Int,
+    ): Int = chapters.coerceIn(1, book.chapters.size - calculateChapterIndex(book, position))
+
+    private fun targetChapterId(
+      book: DetailedItem,
+      position: Double,
+      chapters: Int,
+    ): String =
+      book
+        .chapters
+        .getOrNull((calculateChapterIndex(book, position) + chapters - 1).coerceAtMost(book.chapters.lastIndex))
+        ?.id
+        .orEmpty()
+
+    private fun scheduleChaptersTimer(
+      book: DetailedItem,
+      position: Double,
+      chapters: Int,
+    ) {
+      val delay =
+        PlaybackGeometry.remainingInChapters(
+          book = book,
+          totalPosition = position,
+          chapters = chapters,
+          speed = preferences.getPlaybackSpeed(),
+          autoSkip = autoSkipPreferences.get(book.id),
+        ) ?: return
+
+      scheduleServiceTimer(delay, ChaptersTimerOption(chapters))
     }
 
     private companion object {

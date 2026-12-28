@@ -33,6 +33,13 @@ class ValueSliderTest {
   }
 
   @Test
+  fun `the chapters of the sleep timer go one by one, the minutes by five`() {
+    assertEquals(listOf(5, 0, -1, -2, -3), moves(10, -12..120, step = 5, up = false, count = 5))
+    assertEquals(listOf(-2, -1, 0, 5, 10), moves(-3, -12..120, step = 5, up = true, count = 5))
+    assertEquals(listOf(-12, -12), moves(-11, -12..120, step = 5, up = false, count = 2))
+  }
+
+  @Test
   fun `a range that is not a multiple of the step ends at its last value`() {
     assertEquals(listOf(995, 999, 999), moves(990, 0..999, step = 5, up = true, count = 3))
     assertEquals(listOf(995), moves(999, 0..999, step = 5, up = false, count = 1))

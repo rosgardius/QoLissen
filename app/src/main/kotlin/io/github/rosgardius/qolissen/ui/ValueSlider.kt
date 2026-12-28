@@ -129,27 +129,37 @@ internal fun readerRange(
   range: IntRange,
   step: Int,
 ): ProgressBarRangeInfo {
-  val first = Math.floorDiv(range.first, step)
-  val last = -Math.floorDiv(-range.last, step)
+  val move = stepAt(value, step)
+  val first = Math.floorDiv(range.first, move)
+  val last = -Math.floorDiv(-range.last, move)
   return ProgressBarRangeInfo(
     current = value.toFloat(),
-    range = (first * step).toFloat()..(last * step).toFloat(),
+    range = (first * move).toFloat()..(last * move).toFloat(),
     steps = last - first - 1,
   )
 }
 
-/** One move of a reader goes to the next multiple of [step], any other [target] is a value set directly. */
+/**
+ * One move of a reader goes to the next multiple of [step], any other [target] is a value set directly. The values below
+ * zero, the chapters of the sleep timer, go one by one.
+ */
 internal fun readerTarget(
   value: Int,
   target: Float,
   range: IntRange,
   step: Int,
 ): Int {
+  val move = stepAt(value, step)
   val next =
     when (target) {
-      (value + step).toFloat() -> (Math.floorDiv(value, step) + 1) * step
-      (value - step).toFloat() -> Math.floorDiv(value - 1, step) * step
+      (value + move).toFloat() -> (Math.floorDiv(value, move) + 1) * move
+      (value - move).toFloat() -> if (value == 0) -1 else Math.floorDiv(value - 1, move) * move
       else -> target.roundToInt()
     }
   return next.coerceIn(range)
 }
+
+private fun stepAt(
+  value: Int,
+  step: Int,
+): Int = if (value < 0) 1 else step

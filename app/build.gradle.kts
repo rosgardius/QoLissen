@@ -90,8 +90,8 @@ android {
     applicationId = "org.grakovne.lissen"
     minSdk = 28
     targetSdk = 37
-    versionCode = 11400
-    versionName = "1.14.0-release"
+    versionCode = 11403
+    versionName = "1.14.3-release"
     
     testInstrumentationRunner = "org.grakovne.lissen.HiltTestRunner"
     
@@ -242,6 +242,7 @@ dependencies {
   
   testImplementation(libs.junit.jupiter)
   testImplementation(libs.mockk)
+  testImplementation(libs.androidx.paging.testing)
   testImplementation(libs.kotlinx.coroutines.test)
   testImplementation(libs.mockwebserver)
   testRuntimeOnly(libs.junit.platform.launcher)

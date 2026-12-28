@@ -197,6 +197,7 @@ class PlaybackService : MediaLibraryService() {
                 fileId = currentFile.id,
                 clipStart = maxOf(0.0, outstandingPartStart - allocatedFilesEnd),
                 clipEnd = overlapEnd - allocatedFilesEnd,
+                toFileEnd = currentFileEnd - overlapEnd <= epsilon,
               ),
             )
           }

@@ -351,10 +351,14 @@ const val LOGIN_ATTEMPT_MS = 30_000L
  * the keyboard or the screen is still settling), so the form is filled in and submitted
  * again. A failed attempt only shows a toast and leaves the form in place, so a second
  * submit is always safe; what the device showed at that moment is recorded for the CI logs.
+ *
+ * The parallel shards share one address and together can use up the server's login quota;
+ * the wait for the next quota window does not count towards the timeout.
  */
 fun UiAutomatorTestScope.loginToLibrary(password: String = E2E_PASSWORD) {
-  val deadline = System.currentTimeMillis() + LOGIN_TIMEOUT_MS
+  var deadline = System.currentTimeMillis() + LOGIN_TIMEOUT_MS
   var attempt = 0
+  var quotaAwaited = false
   while (true) {
     attempt++
     setTextOf(By.res("hostInput"), E2E_HOST)
@@ -362,6 +366,11 @@ fun UiAutomatorTestScope.loginToLibrary(password: String = E2E_PASSWORD) {
     setTextOf(By.res("passwordInput"), password)
     clickElement(By.res("loginButton"))
     if (elementExists(By.res("libraryScreen"), LOGIN_ATTEMPT_MS)) return
+    if (!quotaAwaited && ServerAccount.awaitLoginQuota()) {
+      quotaAwaited = true
+      deadline = System.currentTimeMillis() + LOGIN_TIMEOUT_MS
+      continue
+    }
     if (System.currentTimeMillis() >= deadline) {
       throw AssertionError("login did not reach the library in $attempt attempts within ${LOGIN_TIMEOUT_MS}ms")
     }
@@ -473,4 +482,30 @@ fun UiAutomatorTestScope.tapButtonLeftOf(referenceText: String) {
     Thread.sleep(300)
   }
   throw AssertionError("no icon-only button found left of '$referenceText'")
+}
+
+/**
+ * Drags the sleep-timer slider rightwards (the thumb then moves left, toward the chapter
+ * half) until [expected] — usually a chapter header — appears. The slider track sits above
+ * the preset-button row; the exact offset varies with density, so a few heights are tried.
+ */
+fun UiAutomatorTestScope.dragSleepTimerRightUntil(
+  expected: BySelector,
+  maxAttempts: Int = 9,
+) {
+  repeat(maxAttempts) {
+    if (elementExists(expected, 1_500)) return
+    val buttons = device.findObjects(By.clazz("android.widget.Button"))
+    val rowTop = buttons.minOfOrNull { it.visibleBounds.top }
+      ?: throw AssertionError("no preset button row found while dragging the sleep timer slider")
+    val startX = device.displayWidth * 2 / 5
+    val endX = device.displayWidth * 3 / 5
+    val offsetPx = listOf(120, 80, 170)[it % 3]
+    device.swipe(startX, rowTop - offsetPx, endX, rowTop - offsetPx, 12)
+    Thread.sleep(700)
+  }
+  if (!elementExists(expected, 5_000)) {
+    dumpScreen("e2e-slider-drag-miss")
+    throw AssertionError("sleep timer slider never reached $expected")
+  }
 }

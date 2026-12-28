@@ -3,6 +3,7 @@ package org.grakovne.lissen.channel.audiobookshelf.common.client
 import okhttp3.ResponseBody
 import org.grakovne.lissen.channel.audiobookshelf.common.api.Cacheable
 import org.grakovne.lissen.channel.audiobookshelf.common.model.MediaProgressResponse
+import org.grakovne.lissen.channel.audiobookshelf.common.model.MediaProgressUpdateRequest
 import org.grakovne.lissen.channel.audiobookshelf.common.model.bookmark.BookmarkRequest
 import org.grakovne.lissen.channel.audiobookshelf.common.model.bookmark.BookmarksItemResponse
 import org.grakovne.lissen.channel.audiobookshelf.common.model.bookmark.BookmarksResponse
@@ -76,16 +77,16 @@ interface AudiobookshelfApiClient {
     @Path("progressId") progressId: String,
   ): Response<Unit>
 
-  // QoLissen: one book, or many at once
-  @PATCH("api/me/progress/{itemId}")
-  suspend fun markLibraryItemFinished(
-    @Path("itemId") itemId: String,
-    @Body request: FinishedProgressRequest,
-  ): Response<Unit>
-
+  // QoLissen: many books at once
   @PATCH("api/me/progress/batch/update")
   suspend fun markLibraryItemsFinished(
     @Body requests: List<FinishedProgressRequest>,
+  ): Response<Unit>
+
+  @PATCH("api/me/progress/{itemId}")
+  suspend fun updateLibraryItemProgress(
+    @Path("itemId") itemId: String,
+    @Body request: MediaProgressUpdateRequest,
   ): Response<Unit>
 
   @GET("status")
@@ -123,6 +124,7 @@ interface AudiobookshelfApiClient {
     @Query("minified") minified: String = "1",
     @Query("filter") filter: String?,
     @Query("collapseseries") collapseSeries: String = "0",
+    @Query("progressVersion") progressVersion: Long? = null,
     @Tag cacheable: Cacheable = Cacheable(),
   ): Response<LibraryItemsResponse>
 

@@ -42,7 +42,7 @@ import kotlinx.coroutines.launch
 import org.grakovne.lissen.R
 import org.grakovne.lissen.content.cache.persistent.CacheState
 import org.grakovne.lissen.domain.CacheStatus
-import org.grakovne.lissen.domain.CurrentEpisodeTimerOption
+import org.grakovne.lissen.domain.ChaptersTimerOption
 import org.grakovne.lissen.domain.DetailedItem
 import org.grakovne.lissen.domain.DurationTimerOption
 import org.grakovne.lissen.domain.LibraryType
@@ -180,13 +180,14 @@ fun NavigationBarComposable(
 
       // QoLissen: the countdown is read as it is when the screen reader reads the item, without a change per second
       val timerLabel = stringResource(R.string.player_screen_timer_navigation)
-      val announcedTimer = remember(timerOption) { timerRemaining?.toInt()?.formatTime(false) ?: timerLabel }
+      // (the chapters left go down on their own too, hence the class)
+      val announcedTimer = remember(timerOption?.javaClass) { timerRemaining?.toInt()?.formatTime(false) ?: timerLabel }
 
       NavigationBarItem(
         modifier =
           Modifier.quietLive("timer") {
             when (playerViewModel.timerOption.value) {
-              is DurationTimerOption, CurrentEpisodeTimerOption -> {
+              is DurationTimerOption, is ChaptersTimerOption -> {
                 QuietLiveValue(
                   text =
                     playerViewModel.timerRemaining.value
@@ -212,7 +213,7 @@ fun NavigationBarComposable(
         },
         label = {
           when (timerOption) {
-            is DurationTimerOption, CurrentEpisodeTimerOption -> {
+            is DurationTimerOption, is ChaptersTimerOption -> {
               Text(
                 text =
                   timerRemaining
@@ -258,6 +259,7 @@ fun NavigationBarComposable(
         TimerComposable(
           libraryType = libraryType,
           currentOption = timerOption,
+          maxChapters = remainingChapters,
           onOptionSelected = { playerViewModel.setTimer(it) },
           onDismissRequest = { timerExpanded = false },
         )
