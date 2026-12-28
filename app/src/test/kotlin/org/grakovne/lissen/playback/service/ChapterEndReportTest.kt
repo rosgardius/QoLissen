@@ -1,11 +1,14 @@
 package org.grakovne.lissen.playback.service
 
+import android.os.SystemClock
 import androidx.media3.exoplayer.ExoPlayer
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.coVerifyOrder
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.mockkStatic
+import io.mockk.unmockkStatic
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -47,6 +50,8 @@ class ChapterEndReportTest {
   @BeforeEach
   fun setUp() {
     Dispatchers.setMain(StandardTestDispatcher(scheduler))
+    mockkStatic(SystemClock::class)
+    every { SystemClock.elapsedRealtime() } returns 0L
 
     // the player has already moved on to the next chapter when the report runs
     every { player.currentMediaItemIndex } returns 2
@@ -63,6 +68,7 @@ class ChapterEndReportTest {
 
   @AfterEach
   fun tearDown() {
+    unmockkStatic(SystemClock::class)
     Dispatchers.resetMain()
   }
 

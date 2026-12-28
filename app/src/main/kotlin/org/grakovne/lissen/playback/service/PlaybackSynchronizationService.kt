@@ -8,6 +8,8 @@ import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.media3.common.C
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
+import io.github.rosgardius.qolissen.sync.ParkedQueue
+import io.github.rosgardius.qolissen.sync.SERVER_POSITION_TIMEOUT_MS
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -17,10 +19,12 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.grakovne.lissen.channel.common.OperationError
 import org.grakovne.lissen.common.RunningComponent
 import org.grakovne.lissen.content.LissenMediaProvider
 import org.grakovne.lissen.domain.DetailedItem
+import org.grakovne.lissen.domain.MediaProgress
 import org.grakovne.lissen.domain.PlaybackProgress
 import org.grakovne.lissen.domain.PlaybackSession
 import org.grakovne.lissen.persistence.preferences.SessionPreferences
@@ -50,6 +54,10 @@ class PlaybackSynchronizationService
     private var refreshAdoptedPosition: Pair<Int, Long>? = null
     private val syncRunner = CoalescingRunner<SyncSnapshot>()
 
+    // QoLissen: a parked queue neither repeats its position nor starts from an outdated one unchecked
+    private val parkedQueue = ParkedQueue()
+    private var serverCheck: Job? = null
+
     init {
       exoPlayer.addListener(
         object : Player.Listener {
@@ -76,10 +84,15 @@ class PlaybackSynchronizationService
             if (refreshSeekTarget == newPosition.mediaItemIndex to newPosition.positionMs) {
               refreshAdoptedPosition = refreshSeekTarget
               refreshSeekTarget = null
+              parkedQueue.moved(SystemClock.elapsedRealtime())
+              parkedQueue.reported(newPosition.mediaItemIndex, newPosition.positionMs)
               return
             }
             refreshSeekTarget = null
             refreshAdoptedPosition = null
+            // a chosen position wins over the server's; the rewind of a pause chooses nothing
+            if (rewindsOnPause(oldPosition, newPosition).not()) cancelServerCheck()
+            parkedQueue.moved(SystemClock.elapsedRealtime())
             syncState.update { it.engage() }
             // a seek while buffering raises no other event
             handleSyncEvent()
@@ -131,24 +144,65 @@ class PlaybackSynchronizationService
       if (exoPlayer.isPlaying || exoPlayer.playWhenReady) return
       val snapshot = currentPosition(item) ?: return
 
-      val refreshed =
-        withContext(ioDispatcher) { mediaProvider.fetchBookFromServer(item.id, item.libraryType) }.fold(
-          onSuccess = { it },
-          onFailure = { null },
-        ) ?: return
-      val position = refreshed.progress?.currentTime?.takeIf { refreshed.id == item.id } ?: return
-      if (position - snapshot.totalPosition <= PROGRESS_REFRESH_THRESHOLD_S) return
+      val progress = fetchServerProgress(item) ?: return
 
       if (syncState.value.item?.id != item.id || exoPlayer.isPlaying || exoPlayer.playWhenReady) return
       if (currentPosition(item) != snapshot) return
 
-      val target = PlaybackGeometry.resolveSeek(item, from = snapshot.totalPosition, to = position) ?: return
+      moveAhead(item, progress)
+    }
 
-      Timber.d("Foreground refresh: seeking ${item.id} from ${snapshot.totalPosition.toInt()}s to ${position.toInt()}s")
-      syncState.update { state -> state.copy(item = state.item?.copy(progress = refreshed.progress)) }
+    private suspend fun fetchServerProgress(item: DetailedItem): MediaProgress? =
+      withContext(ioDispatcher) { mediaProvider.fetchBookFromServer(item.id, item.libraryType) }.fold(
+        onSuccess = { refreshed -> refreshed.progress?.takeIf { refreshed.id == item.id } },
+        onFailure = { null },
+      )
+
+    private fun moveAhead(
+      item: DetailedItem,
+      progress: MediaProgress,
+    ) {
+      // QoLissen: a chapter opened by the user is newer than the server's position
+      if (progress.lastUpdate < (item.progress?.lastUpdate ?: 0L)) return
+
+      val current = currentPosition(item)?.totalPosition ?: return
+      val position = progress.currentTime
+      if (position - current <= PROGRESS_REFRESH_THRESHOLD_S) return
+
+      val target = PlaybackGeometry.resolveSeek(item, from = current, to = position) ?: return
+
+      Timber.d("Server progress: seeking ${item.id} from ${current.toInt()}s to ${position.toInt()}s")
+      syncState.update { state -> state.copy(item = state.item?.copy(progress = progress)) }
       refreshSeekTarget = target.chapterIndex to target.chapterPositionMs
       exoPlayer.seekTo(target.chapterIndex, target.chapterPositionMs)
     }
+
+    // QoLissen: playback has started from a position the server may have moved on from (a play button outside the app
+    // skips the foreground refresh). It goes on meanwhile, but reports nothing until the answer.
+    private fun checkServerPosition(item: DetailedItem) {
+      cancelServerCheck()
+      serverCheck =
+        serviceScope.launch {
+          val progress = withTimeoutOrNull(SERVER_POSITION_TIMEOUT_MS) { fetchServerProgress(item) }
+          serverCheck = null
+
+          val chapter = progress?.let { item.chapters.getOrNull(calculateChapterIndex(item, it.currentTime)) }
+          // with only some chapters on the device, jumping over the missing ones would lose the place
+          if (chapter?.available == true) moveAhead(item, progress)
+
+          runSync()
+        }
+    }
+
+    private fun cancelServerCheck() {
+      serverCheck?.cancel()
+      serverCheck = null
+    }
+
+    private fun rewindsOnPause(
+      from: Player.PositionInfo,
+      to: Player.PositionInfo,
+    ): Boolean = exoPlayer.playWhenReady.not() && from.mediaItemIndex == to.mediaItemIndex && to.positionMs < from.positionMs
 
     // The queue index and the file position in milliseconds, compared exactly: both are
     // integers and stay put while paused. The total position is derived from the queue
@@ -168,12 +222,18 @@ class PlaybackSynchronizationService
         )
       }
 
-    fun startPlaybackSynchronization(item: DetailedItem) {
+    /** [confirmed]: the position of [item] was just checked with the server. */
+    fun startPlaybackSynchronization(
+      item: DetailedItem,
+      confirmed: Boolean = item.localProvided.not(),
+    ) {
       Timber.d("Starting playback synchronization for ${item.id}")
       serviceScope.coroutineContext.cancelChildren()
       syncJob = null
       refreshSeekTarget = null
       refreshAdoptedPosition = null
+      serverCheck = null
+      parkedQueue.loaded(SystemClock.elapsedRealtime(), confirmed)
       syncState.update { it.start(item) }
       listeningMark = listeningMark.copy(playingSince = null)
     }
@@ -184,6 +244,7 @@ class PlaybackSynchronizationService
       syncJob = null
       refreshSeekTarget = null
       refreshAdoptedPosition = null
+      serverCheck = null
       listeningMark = listeningMark.copy(playingSince = null)
       syncState.update { it.cancel() }
     }
@@ -240,6 +301,10 @@ class PlaybackSynchronizationService
       // before the return below: an early pause after play from the start must still report
       if (exoPlayer.playWhenReady) syncState.update { it.engage() }
 
+      if (parkedQueue.startsStale(exoPlayer.playWhenReady, SystemClock.elapsedRealtime())) checkServerPosition(currentItem)
+      // the listening time stays in the mark, and the check reports when it ends
+      if (serverCheck != null) return
+
       if (overallProgress.currentTotalTime == 0.0) {
         Timber.d("Skipping sync for ${currentItem.id} due to playing doesn't started ")
         return
@@ -261,6 +326,12 @@ class PlaybackSynchronizationService
         if (currentPosition(currentItem)?.let { it.chapterIndex to it.positionMs } == refreshAdoptedPosition) return
         refreshAdoptedPosition = null
       }
+
+      if (parkedQueue.isReported(exoPlayer.currentMediaItemIndex, exoPlayer.currentPosition)) {
+        Timber.d("Skipping sync for ${currentItem.id}: nothing was played since the last report")
+        return
+      }
+      if (exoPlayer.playWhenReady.not()) parkedQueue.reported(exoPlayer.currentMediaItemIndex, exoPlayer.currentPosition)
 
       val snapshot =
         SyncSnapshot(

@@ -75,6 +75,8 @@ class ListeningAtTheStartTest {
     every { sessionPreferences.getDeviceId() } returns "device"
     coEvery { mediaProvider.syncProgress(any(), any(), any(), any(), any()) } returns OperationResult.Success(Unit)
     coEvery { mediaProvider.startPlayback(any(), any(), any(), any(), any()) } returns OperationResult.Success(session)
+    // asked after a long pause
+    coEvery { mediaProvider.fetchBookFromServer(any(), any()) } returns OperationResult.Success(item)
 
     service =
       PlaybackSynchronizationService(player, mediaProvider, sessionPreferences, syncState).apply {

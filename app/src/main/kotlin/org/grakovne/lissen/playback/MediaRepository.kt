@@ -375,7 +375,8 @@ class MediaRepository
           MediaProgress(
             currentTime = chapter.start,
             isFinished = false,
-            lastUpdate = progress?.lastUpdate ?: 0L,
+            // QoLissen: chosen just now, so the server's position does not replace it (PlaybackSynchronizationService)
+            lastUpdate = System.currentTimeMillis(),
           ),
       )
     }

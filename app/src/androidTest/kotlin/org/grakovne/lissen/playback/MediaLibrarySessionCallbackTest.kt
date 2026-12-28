@@ -320,7 +320,7 @@ class MediaLibrarySessionCallbackTest {
       assertEquals(1, result.startIndex)
       assertEquals(20000, result.startPositionMs)
       verify(exactly = 0) { preferences.savePlayingItem(any()) }
-      verify(exactly = 1) { playbackSynchronizationService.startPlaybackSynchronization(storedBook) }
+      verify(exactly = 1) { playbackSynchronizationService.startPlaybackSynchronization(storedBook, confirmed = false) }
       verify(exactly = 1) { mediaRepository.registerPlayingBook(storedBook) }
     }
 
@@ -374,7 +374,7 @@ class MediaLibrarySessionCallbackTest {
           .toString(),
       )
       verify(exactly = 0) { preferences.savePlayingItem(any()) }
-      verify(exactly = 1) { playbackSynchronizationService.startPlaybackSynchronization(storedBook) }
+      verify(exactly = 1) { playbackSynchronizationService.startPlaybackSynchronization(storedBook, confirmed = false) }
       verify(exactly = 1) { mediaRepository.registerPlayingBook(storedBook) }
     }
 
@@ -398,7 +398,7 @@ class MediaLibrarySessionCallbackTest {
       assertEquals(1, result.startIndex)
       assertEquals(40000, result.startPositionMs)
       verify(exactly = 0) { preferences.savePlayingItem(any()) }
-      verify(exactly = 1) { playbackSynchronizationService.startPlaybackSynchronization(freshBook) }
+      verify(exactly = 1) { playbackSynchronizationService.startPlaybackSynchronization(freshBook, confirmed = false) }
       verify(exactly = 1) { mediaRepository.registerPlayingBook(freshBook) }
     }
 
@@ -417,7 +417,7 @@ class MediaLibrarySessionCallbackTest {
 
       assertEquals(1, result.startIndex)
       assertEquals(20000, result.startPositionMs)
-      verify(exactly = 1) { playbackSynchronizationService.startPlaybackSynchronization(storedBook) }
+      verify(exactly = 1) { playbackSynchronizationService.startPlaybackSynchronization(storedBook, confirmed = false) }
     }
 
   @Test
@@ -445,7 +445,7 @@ class MediaLibrarySessionCallbackTest {
           .toString(),
       )
       verify(exactly = 0) { preferences.savePlayingItem(any()) }
-      verify(exactly = 1) { playbackSynchronizationService.startPlaybackSynchronization(storedBook) }
+      verify(exactly = 1) { playbackSynchronizationService.startPlaybackSynchronization(storedBook, confirmed = false) }
       verify(exactly = 1) { mediaRepository.registerPlayingBook(storedBook) }
     }
 
@@ -480,7 +480,7 @@ class MediaLibrarySessionCallbackTest {
       assertEquals(1, result.startIndex)
       assertEquals(20000, result.startPositionMs)
       verify(exactly = 0) { preferences.savePlayingItem(any()) }
-      verify(exactly = 1) { playbackSynchronizationService.startPlaybackSynchronization(storedBook) }
+      verify(exactly = 1) { playbackSynchronizationService.startPlaybackSynchronization(storedBook, confirmed = false) }
       verify(exactly = 1) { mediaRepository.registerPlayingBook(storedBook) }
     }
 

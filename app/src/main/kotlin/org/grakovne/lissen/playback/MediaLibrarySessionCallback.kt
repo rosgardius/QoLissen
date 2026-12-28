@@ -402,17 +402,20 @@ class MediaLibrarySessionCallback
 
       if (isForPlayback) {
         refreshedBook?.let { preferences.savePlayingItem(it) }
-        registerPlayback(book)
+        // QoLissen: without the server's answer the position is checked once playback starts
+        registerPlayback(book, confirmed = refreshedBook != null && book.localProvided.not())
       }
 
       return PlaybackService.bookToChapterMediaItems(book)
     }
 
-    private suspend fun registerPlayback(book: DetailedItem) =
-      withContext(Dispatchers.Main.immediate) {
-        playbackSynchronizationService.startPlaybackSynchronization(book)
-        mediaRepository.registerPlayingBook(book)
-      }
+    private suspend fun registerPlayback(
+      book: DetailedItem,
+      confirmed: Boolean = book.localProvided.not(),
+    ) = withContext(Dispatchers.Main.immediate) {
+      playbackSynchronizationService.startPlaybackSynchronization(book, confirmed)
+      mediaRepository.registerPlayingBook(book)
+    }
 
     /** The stored item is always playable as it was. A cache failure must not take that away. */
     private suspend fun storedBookWithLatestProgress(storedBook: DetailedItem): DetailedItem =

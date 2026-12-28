@@ -168,7 +168,10 @@ interface CachedBookDao {
     upsertBookGenres(bookGenres)
     deleteBookPlaylists(book.id)
     upsertBookPlaylists(bookPlaylists)
-    mediaProgress?.let { upsertMediaProgress(it) }
+    // QoLissen: it was fetched with the book, maybe before a long download; what was listened to since stays
+    mediaProgress
+      ?.takeUnless { fetched -> (fetchMediaProgress(book.id)?.lastUpdate ?: 0L) > fetched.lastUpdate }
+      ?.let { upsertMediaProgress(it) }
   }
 
   @Transaction
