@@ -52,6 +52,7 @@ import io.github.rosgardius.qolissen.a11y.quietLive
 import io.github.rosgardius.qolissen.a11y.spokenDuration
 import org.grakovne.lissen.R
 import org.grakovne.lissen.common.withHaptic
+import org.grakovne.lissen.domain.PlayingChapter
 import org.grakovne.lissen.domain.SeekTime
 import org.grakovne.lissen.ui.extensions.formatTime
 import org.grakovne.lissen.ui.extensions.spokenDuration
@@ -76,11 +77,14 @@ fun TrackControlComposable(
   val view: View = LocalView.current
 
   var sliderPosition by remember { mutableDoubleStateOf(0.0) }
-  var isDragging by remember { mutableStateOf(false) }
 
-  LaunchedEffect(currentTrackPosition, currentTrackIndex, currentTrackDuration) {
-    if (!isDragging) {
-      sliderPosition = safeSliderPosition(currentTrackPosition, currentTrackDuration)
+  // QoLissen: playback may leave the chapter while the finger holds the slider; the drag stays in its own chapter
+  var draggedChapter by remember { mutableStateOf<DraggedChapter?>(null) }
+  val sliderDuration = draggedChapter?.duration ?: currentTrackDuration
+
+  LaunchedEffect(currentTrackPosition, currentTrackIndex, currentTrackDuration, draggedChapter) {
+    if (draggedChapter == null) {
+      sliderPosition = safeSliderPosition(viewModel.currentChapterPosition.value, viewModel.currentChapterDuration.value)
     }
   }
 
@@ -110,8 +114,9 @@ fun TrackControlComposable(
           .fillMaxWidth()
           .padding(horizontal = 10.dp)
           .quietLive("position") {
-            val duration = viewModel.currentChapterDuration.value
-            val position = if (isDragging) sliderPosition else safeSliderPosition(viewModel.currentChapterPosition.value, duration)
+            val dragged = draggedChapter
+            val duration = dragged?.duration ?: viewModel.currentChapterDuration.value
+            val position = if (dragged != null) sliderPosition else safeSliderPosition(viewModel.currentChapterPosition.value, duration)
             QuietLiveValue(
               stateDescription =
                 resources.getString(
@@ -131,16 +136,16 @@ fun TrackControlComposable(
                 range = 0f..safeSliderDuration(announcedDuration),
               )
             setProgress { target ->
-              val position = target.coerceIn(0f, safeSliderDuration(currentTrackDuration)).toDouble()
-              sliderPosition = position
-              announcedPosition = position
-              announcedDuration = currentTrackDuration
-              viewModel.seekTo(position)
+              viewModel.seekTo(target.coerceIn(0f, safeSliderDuration(viewModel.currentChapterDuration.value)).toDouble())
+              // where the seek landed: the end of a chapter is the start of the next one
+              announcedDuration = viewModel.currentChapterDuration.value
+              announcedPosition = safeSliderPosition(viewModel.currentChapterPosition.value, announcedDuration)
+              sliderPosition = announcedPosition
               true
             }
           },
     ) {
-      val sliderRange = 0f..safeSliderDuration(currentTrackDuration)
+      val sliderRange = 0f..safeSliderDuration(sliderDuration)
       val sliderState = remember(sliderRange) { SliderState(trackRange = sliderRange) }
       sliderState.value = sliderPosition.toFloat()
       val sliderColors =
@@ -156,12 +161,18 @@ fun TrackControlComposable(
       Slider(
         state = sliderState,
         onValueChange = { newPosition ->
-          isDragging = true
+          if (draggedChapter == null) {
+            draggedChapter = DraggedChapter(book?.id, chapters.getOrNull(currentTrackIndex), currentTrackDuration)
+          }
           sliderPosition = newPosition.toDouble()
         },
         onValueChangeFinished = {
-          isDragging = false
-          viewModel.seekTo(sliderPosition)
+          val dragged = draggedChapter
+          draggedChapter = null
+          when {
+            dragged?.chapter == null -> viewModel.seekTo(sliderPosition)
+            dragged.bookId == viewModel.book.value?.id -> viewModel.setTotalPosition(dragged.chapter.start + sliderPosition)
+          }
         },
         colors = sliderColors,
         interactionSource = sliderInteractionSource,
@@ -209,7 +220,7 @@ fun TrackControlComposable(
           )
           Text(
             text =
-              maxOf(0.0, currentTrackDuration - sliderPosition)
+              maxOf(0.0, sliderDuration - sliderPosition)
                 .toInt()
                 .formatTime(true),
             style = typography.bodySmall,
@@ -302,6 +313,12 @@ fun TrackControlComposable(
     }
   }
 }
+
+private data class DraggedChapter(
+  val bookId: String?,
+  val chapter: PlayingChapter?,
+  val duration: Double,
+)
 
 /** Corrupted metadata can report a negative or non-finite duration. An empty slider range crashes when coerced. */
 internal fun safeSliderDuration(duration: Double): Float = if (duration.isFinite() && duration > 0) duration.toFloat() else 0f

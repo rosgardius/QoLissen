@@ -14,9 +14,11 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.core.os.bundleOf
 import androidx.core.view.AccessibilityDelegateCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.AccessibilityActionCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.RangeInfoCompat
 import androidx.core.view.accessibility.AccessibilityNodeProviderCompat
 import org.grakovne.lissen.R
@@ -36,7 +38,8 @@ class QuietLiveValue(
  * of semantics goes out as an accessibility event, and Jieshuo with tracking of dynamic changes reads each
  * one, wherever the focus is. So the caller keeps the node's semantics frozen, and this gives a screen
  * reader [live] values whenever it reads the node: on focus, on a repeat. A change the user makes (moving
- * the slider) still goes through the frozen semantics and is announced.
+ * the slider) still goes through the frozen semantics and is announced. Compose counts a reader's step from
+ * the frozen position, so for a node with a [QuietLiveValue.range] the step is taken here, from the live one.
  *
  * Works by wrapping the accessibility node provider of the Compose view; the node is found by its test tag,
  * exposed as its resource id.
@@ -63,6 +66,9 @@ fun Modifier.quietLive(
 
 private const val TAG_PREFIX = "qol_live_"
 
+/** The step Compose makes in a range without steps of its own. */
+private const val STEPS_IN_RANGE = 20
+
 /** Forwards everything to the Compose delegate; only the node provider is wrapped. */
 private class QuietLiveDelegate(
   private val inner: AccessibilityDelegateCompat,
@@ -74,18 +80,32 @@ private class QuietLiveDelegate(
   override fun getAccessibilityNodeProvider(host: View): AccessibilityNodeProviderCompat? {
     val provider = inner.getAccessibilityNodeProvider(host) ?: return null
     wrapped?.let { (original, wrapper) -> if (original === provider) return wrapper }
-    return QuietLiveProvider(provider, ::apply).also { wrapped = provider to it }
+    return QuietLiveProvider(provider, ::apply, ::liveValue).also { wrapped = provider to it }
   }
 
-  fun apply(info: AccessibilityNodeInfoCompat) {
-    val key = info.viewIdResourceName?.takeIf { it.startsWith(TAG_PREFIX) }?.removePrefix(TAG_PREFIX) ?: return
-    val value = values[key]?.invoke() ?: return
+  private fun liveValue(info: AccessibilityNodeInfoCompat): QuietLiveValue? {
+    val key = info.viewIdResourceName?.takeIf { it.startsWith(TAG_PREFIX) }?.removePrefix(TAG_PREFIX) ?: return null
+    return values[key]?.invoke()
+  }
+
+  private fun apply(info: AccessibilityNodeInfoCompat) {
+    val value = liveValue(info) ?: return
 
     value.text?.let { info.text = it }
     value.stateDescription?.let { info.stateDescription = it }
     value.range?.let {
       info.rangeInfo = RangeInfoCompat.obtain(RangeInfoCompat.RANGE_TYPE_FLOAT, it.start, it.endInclusive, value.current)
+      info.offer(AccessibilityActionCompat.ACTION_SCROLL_FORWARD, value.current < it.endInclusive)
+      info.offer(AccessibilityActionCompat.ACTION_SCROLL_BACKWARD, value.current > it.start)
     }
+  }
+
+  private fun AccessibilityNodeInfoCompat.offer(
+    action: AccessibilityActionCompat,
+    offered: Boolean,
+  ) {
+    removeAction(action)
+    if (offered) addAction(action)
   }
 
   override fun sendAccessibilityEvent(
@@ -147,6 +167,7 @@ private class QuietLiveDelegate(
 private class QuietLiveProvider(
   private val inner: AccessibilityNodeProviderCompat,
   private val apply: (AccessibilityNodeInfoCompat) -> Unit,
+  private val liveValue: (AccessibilityNodeInfoCompat) -> QuietLiveValue?,
 ) : AccessibilityNodeProviderCompat() {
   override fun createAccessibilityNodeInfo(virtualViewId: Int): AccessibilityNodeInfoCompat? =
     inner.createAccessibilityNodeInfo(virtualViewId)?.also(apply)
@@ -162,7 +183,24 @@ private class QuietLiveProvider(
     virtualViewId: Int,
     action: Int,
     arguments: Bundle?,
-  ): Boolean = inner.performAction(virtualViewId, action, arguments)
+  ): Boolean {
+    val steps =
+      when (action) {
+        AccessibilityNodeInfoCompat.ACTION_SCROLL_FORWARD -> 1
+        AccessibilityNodeInfoCompat.ACTION_SCROLL_BACKWARD -> -1
+        else -> return inner.performAction(virtualViewId, action, arguments)
+      }
+    val value = inner.createAccessibilityNodeInfo(virtualViewId)?.let(liveValue)
+    val range = value?.range ?: return inner.performAction(virtualViewId, action, arguments)
+
+    val target = (value.current + steps * (range.endInclusive - range.start) / STEPS_IN_RANGE).coerceIn(range)
+    if (target == value.current) return false
+    return inner.performAction(
+      virtualViewId,
+      AccessibilityActionCompat.ACTION_SET_PROGRESS.id,
+      bundleOf(AccessibilityNodeInfoCompat.ACTION_ARGUMENT_PROGRESS_VALUE to target),
+    )
+  }
 
   override fun addExtraDataToAccessibilityNodeInfo(
     virtualViewId: Int,
